@@ -1,0 +1,379 @@
+---
+title: "Day 7 — Causal machine learning"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day07_drill.py`](code/day07_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist. Causal ML is often the hardest technical round for Amazon economists: expect to derive why DML works, explain meta-learners, and say how to evaluate a targeting model when the true effect is never observed. Budget 6 hours.
+
+## 1. Double/debiased machine learning
+
+DML lets you use flexible ML to control for many confounders while keeping √n-consistent, approximately normal estimates of a causal parameter. Two ideas make it work: an orthogonal score and cross-fitting. Be ready to explain both from first principles.
+
+### Theory
+
+**Partially linear model (PLR).**
+
+$$
+Y = \theta D + g_0(X) + \varepsilon, \qquad D = m_0(X) + v, \qquad E[\varepsilon \mid D, X] = 0,\; E[v \mid X] = 0
+$$
+
+θ is the causal effect under unconfoundedness given X; g₀ and m₀ are unknown, possibly complex nuisance functions.
+
+**Why naive plug-in fails.** Estimate ĝ with ML, then regress Y − ĝ(X) on D. Regularization bias in ĝ (ML trades bias for variance) leaks into θ̂ at first order: the error in ĝ is correlated with D through m₀(X), so θ̂ converges more slowly than √n and is biased.
+
+**Neyman orthogonality.** Use the “partialling-out” score of Robinson (1988): with ℓ₀(X) = E\[Y | X\] and m₀(X) = E\[D | X\],
+
+$$
+\psi(W; \theta, \ell, m) = \big(Y - \ell(X) - \theta\,(D - m(X))\big)\,\big(D - m(X)\big)
+$$
+
+Its derivative with respect to the nuisance functions is zero at the truth, so small errors in ℓ̂ and m̂ have only second-order effects on θ̂. The bias is roughly the *product* of the two nuisance errors, so each can converge at the slow rate n^(−1/4) and θ̂ is still √n-consistent. In practice: residualize Y and D on X, then regress residual on residual, the Frisch–Waugh–Lovell logic with ML replacing linear projections.
+
+**Cross-fitting.** Split the sample into K folds; fit ℓ̂ and m̂ on K − 1 folds and compute residuals on the held-out fold; rotate; pool residuals and estimate θ. Without it, an overfit learner memorizes noise: in-sample residuals are artificially small and correlated with the noise in Y, causing bias. Cross-fitting removes this without sacrificing efficiency, since every observation is used.
+
+**In the drill (true θ = 1):**
+
+| Estimator | Estimate (SE) |
+| --- | --- |
+| OLS with linear controls | 2.113 (0.017): misses nonlinear confounding |
+| DML with an overfitting learner, no cross-fitting | 0.249 (0.022): badly biased |
+| Same learner with 5-fold cross-fitting | 0.975 (0.019): close to the truth |
+
+**Extensions.**
+
+- **Interactive regression model (IRM):** binary D with fully heterogeneous effects; the orthogonal score is the AIPW score (Day 5), giving the ATE or ATT.
+- **Partially linear IV (PLIV):** instrument Z with high-dimensional controls; residualize Y, D, and Z on X.
+- **Practicalities:** repeat cross-fitting with several random splits and take the median estimate; tune learners with cross-validation within training folds; report the nuisance models’ out-of-sample R² (weak nuisance fits signal trouble); trim extreme propensities in IRM.
+
+**What DML does not do.** It does not create identification. If unconfoundedness given X fails, DML estimates the wrong thing very precisely. Its value is handling high-dimensional or nonlinear confounding *given* a credible design.
+
+**How to say it:** “DML residualizes both outcome and treatment on controls with ML, then regresses residual on residual. Orthogonality makes nuisance errors second-order, and cross-fitting removes overfitting bias, so I get valid inference on θ. But it only adjusts for observed confounders; identification still comes from the design.”
+
+## 2. Heterogeneous effects and meta-learners
+
+Targeting decisions need the conditional average treatment effect, τ(x) = E\[Y(1) − Y(0) | X = x\]. Meta-learners turn any ML regression method into a CATE estimator; they differ in how they handle regularization and imbalance.
+
+### Theory
+
+Assume unconfoundedness and overlap (automatic in an RCT). With μ\_w(x) = E\[Y | X = x, W = w\] and propensity e(x):
+
+| Learner | Recipe | Strength | Weakness |
+| --- | --- | --- | --- |
+| S-learner | Fit one model μ(x, w); τ̂(x) = μ̂(x, 1) − μ̂(x, 0) | Uses all data; good when effects are small or simple | Regularization can shrink the treatment variable’s role to zero |
+| T-learner | Fit μ̂₁ on treated, μ̂₀ on controls; τ̂ = μ̂₁ − μ̂₀ | Simple; flexible | Differences two noisy models; spurious heterogeneity, especially with imbalanced arms |
+| X-learner (Künzel et al., 2019) | Impute individual effects using the other arm’s model, fit models to them, combine with e(x) weights | Good when one arm is much smaller | More moving parts |
+| R-learner (Nie & Wager, 2021) | Minimize Σ\[(Y − m̂(X)) − τ(X)(W − ê(X))\]² + penalty, with cross-fitted nuisances | Orthogonal: robust to nuisance errors; direct regularization of τ | Needs good propensity and outcome models |
+| DR-learner (Kennedy, 2023) | Regress cross-fitted AIPW pseudo-outcomes on X | Orthogonal; easy with any ML method | Pseudo-outcomes are noisy when propensities are extreme |
+
+**The core difficulty.** Treatment effects are usually much smaller than the variation in baseline outcomes, so a learner that targets outcomes (S, T) spends its capacity on predicting the baseline and estimates τ as a noisy difference. Learners that target τ directly (R, DR, causal forests) usually win in observational data. In clean RCTs with strong, simple heterogeneity, S-learners can perform very well, as in the drill.
+
+**Pseudo-outcome trick.** The AIPW pseudo-outcome Γᵢ = μ̂₁(Xᵢ) − μ̂₀(Xᵢ) + Wᵢ(Yᵢ − μ̂₁)/ê − (1 − Wᵢ)(Yᵢ − μ̂₀)/(1 − ê) satisfies E\[Γ | X\] = τ(X). Regressing Γ on X gives a CATE estimate, and averaging Γ over any subgroup gives an unbiased subgroup effect, which is also the basis for evaluation (Section 4).
+
+**Guardrails.**
+
+- Cross-fit nuisance models; never evaluate CATE on the data used to fit it.
+- Expect much heterogeneity to be noise: shrink, average within groups, or test for heterogeneity formally (Section 3).
+- Prefer features measured before treatment; post-treatment features make τ(x) uninterpretable.
+
+### Applied: in the drill
+
+A randomized coupon has effect +3 for customers with Z₀ > 0 and −0.5 otherwise. On held-out data, the S-learner’s CATE correlates 0.98 with the true effect and the T-learner’s 0.90; a random score correlates 0.01. The T-learner is noisier because it differences two separately fit outcome models.
+
+**How to say it:** “For targeting I’d estimate CATE with an orthogonal learner, R- or DR-learner or a causal forest, with cross-fitted nuisances, since T-learners difference two noisy models and invent heterogeneity. Then I’d validate on held-out data before using it.”
+
+## 3. Causal forests and inference on heterogeneity
+
+Causal forests adapt random forests to estimate treatment effects rather than outcomes, with valid confidence intervals. Equally important are tools that test whether estimated heterogeneity is real.
+
+### Theory
+
+**Causal trees (Athey & Imbens, 2016).** Split the covariate space to maximize differences in treatment effects across leaves, not outcome fit. Within a leaf, the effect is the treated–control difference in means (or an orthogonalized version).
+
+**Honesty.** Use one subsample to choose splits and a separate subsample to estimate effects within leaves. This prevents the tree from selecting splits that look heterogeneous due to noise and then reporting inflated effects for them. Honesty is what makes the confidence intervals valid.
+
+**Causal forests / generalized random forests (Wager & Athey, 2018; Athey, Tibshirani & Wager, 2019).** Average many honest trees built on subsamples. The forest defines adaptive weights α\_i(x): how much each training unit matters for estimating τ(x). τ̂(x) solves a locally weighted orthogonal moment equation, after residualizing Y and W on X with cross-fitted models (as in DML). Under regularity conditions, τ̂(x) is consistent and asymptotically normal, so pointwise confidence intervals are available. The grf package (R; also accessible from Python) is the standard implementation.
+
+**Testing whether heterogeneity is real.**
+
+- **Best linear predictor (BLP) test (Chernozhukov, Demirer, Duflo & Fernández-Val):** regress outcomes (or AIPW pseudo-outcomes) on the CATE predictions in held-out data. A slope near 1 means the predictions capture real heterogeneity; a slope near 0 means they are noise.
+- **Sorted group average treatment effects (GATES):** split held-out units into quintiles of predicted CATE and estimate the actual average effect in each with AIPW. A monotone increase confirms the ranking works.
+- **Classification analysis (CLAN):** compare covariate means between the top and bottom groups to describe who responds.
+- **Calibration test in grf:** reports the “mean forest prediction” and “differential forest prediction” coefficients, the same idea as BLP.
+
+**Variable importance in causal forests** counts how often variables are used for splits. Like SHAP for prediction, it is descriptive and unstable with correlated features; confirm with GATES and CLAN.
+
+### Applied: who responds to faster delivery promises?
+
+After a randomized test of a faster delivery promise:
+
+1. Fit a causal forest on half the data with pre-treatment features: tenure, Prime status, past order frequency, distance to nearest fulfilment center, device, category mix.
+2. On the other half: BLP test of heterogeneity; GATES by CATE quintile; CLAN comparing top and bottom quintiles.
+3. Suppose GATES shows the top quintile with a +4% conversion effect and the bottom with roughly zero, and CLAN shows the top quintile is occasional shoppers far from fulfilment centers. That is an actionable finding: prioritize the faster promise where it changes behaviour, which is also where it costs most to deliver, so weigh effect against cost.
+
+**How to say it:** “I’d fit an honest causal forest, then validate heterogeneity on held-out data with the BLP test and GATES before acting on it. Many apparent segments are noise; GATES shows whether the ranking actually sorts effects.”
+
+## 4. Evaluating CATE models and learning targeting policies
+
+The individual treatment effect is never observed, so you can’t compute a CATE model’s error directly. The answer is to evaluate the *decisions* the model implies, on held-out data where treatment was randomized or its assignment probabilities are known.
+
+### Theory
+
+**Policy value.** A targeting policy π(x) ∈ {0, 1} has value V(π) = E\[Y(π(X))\]. With known propensities e(x) (e = 0.5 in a 50/50 test), an unbiased IPW estimate on held-out data is:
+
+$$
+\hat V(\pi) = \frac{1}{n}\sum_i \left[\frac{\pi(X_i)\,W_i\,Y_i}{e(X_i)} + \frac{(1-\pi(X_i))(1-W_i)\,Y_i}{1-e(X_i)}\right]
+$$
+
+The doubly robust version replaces Y with AIPW pseudo-outcomes, cutting variance. Subtract treatment costs to get net value. Compare against simple benchmarks: treat everyone, treat no one, and random targeting at the same budget.
+
+**Uplift and Qini curves.** Rank held-out units by predicted CATE; for each targeting fraction q, estimate the incremental outcome from treating the top q (using randomized data). The Qini curve plots cumulative incremental gain against q; the area between it and the random-targeting line (Qini coefficient) summarizes ranking quality.
+
+**RATE (Yadlowsky et al., 2021).** The rank-weighted average treatment effect formalizes this: it measures how much better the top-ranked units’ effects are than average, with valid confidence intervals. The AUTOC (area under the targeting operator characteristic) is one version.
+
+**Policy learning (Athey & Wager, 2021).** Rather than estimating τ(x) and thresholding, choose a policy from an interpretable class (for example, depth-2 trees) to maximize the doubly robust policy value directly. This gives regret guarantees and policies that business teams can read: “offer the coupon to customers with fewer than 3 orders last quarter who live more than 20 km from a fulfilment center.”
+
+**Off-policy evaluation.** When historical data come from a previous non-random policy (for example, an old targeting model), use logged propensities for IPW or DR evaluation. Without logged propensities, or with deterministic past policies, overlap fails and new policies cannot be evaluated reliably; the fix is to build randomized exploration into the system (a small share of random assignment).
+
+**Budget constraints.** With a fixed budget, treat units with the highest τ̂(x) per unit cost until the budget runs out; with costs varying by customer, rank by τ̂(x) × value − cost.
+
+### Applied: in the drill
+
+On held-out randomized data, with a coupon cost of 1 and targeting the top 50%:
+
+| Policy | Estimated value (IPW) | True value |
+| --- | --- | --- |
+| T-learner targeting | 11.96 | 11.96 |
+| S-learner targeting | 11.97 | 12.00 |
+| Random 50% | 11.15 | 11.13 |
+| Treat everyone | 11.19 | 11.25 |
+| Treat no one | 11.05 | 11.00 |
+
+Targeting by either learner beats blanket treatment by about 0.75 per customer, which is the business case for heterogeneity. Note that IPW recovers true values closely without ever observing individual effects.
+
+**How to say it:** “I’d evaluate the CATE model by the value of the policy it implies, using IPW or doubly robust estimates on held-out randomized data, plus Qini or RATE curves, and compare against treat-all and random targeting at the same budget.”
+
+## 5. End-to-end case: targeting a coupon program
+
+**Prompt:** “We spend $50M a year on $5 coupons sent to customers chosen by a propensity-to-buy model. Can we spend it better?”
+
+**1. Diagnose the current policy.** Targeting by purchase propensity selects customers who would buy anyway (sure things). The coupon’s value is incremental purchases, so the relevant quantity is τ(x), not P(buy | x). Ask whether past coupon assignment logged propensities; if the old model chose deterministically, historical data can’t evaluate alternatives (no overlap).
+
+**2. Get clean data.** Run a randomized test: across the full customer base (not just the current targets), randomize the coupon with, say, 50% probability among a few million customers for 4 weeks. Outcomes: incremental margin (revenue minus product cost and coupon cost), not just orders. Guardrails: long-run purchase frequency (do coupons train customers to wait for discounts?).
+
+**3. Estimate heterogeneity.**
+
+- Features measured before randomization: purchase history, recency, frequency, categories, Prime status, past coupon redemption, price sensitivity proxies.
+- Fit a causal forest and a DR-learner with cross-fitted nuisances on half the data.
+- On the other half: BLP test, GATES by quintile, CLAN to describe responders.
+
+**4. Choose and evaluate a policy.**
+
+- Rank by τ̂(x) × margin − coupon cost; target until the $50M budget is used, or stop earlier where net value turns negative.
+- Estimate the policy’s value with doubly robust estimates on the held-out half; compare with the current propensity-based policy at the same budget, treat-everyone, and random.
+- Consider an interpretable depth-2 policy tree for the marketing team if it gives most of the value.
+
+**5. Deploy with learning built in.** Keep 5–10% random assignment for continual evaluation and retraining (also protects against drift and lets you evaluate future models off-policy). Monitor long-run effects with a holdout.
+
+**6. Communicate.** “Reallocating the same budget from likely buyers to likely responders raises incremental margin by an estimated $X million (95% CI ...). Responders are occasional shoppers in price-sensitive categories; our current targets mostly buy anyway.”
+
+**How to say it (30-second version):** “Targeting by propensity to buy pays people who’d buy anyway. I’d randomize coupons broadly, estimate uplift with a causal forest or DR-learner, verify heterogeneity with GATES on held-out data, and pick the policy that maximizes doubly robust net value at the same budget, keeping some randomization to keep learning.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Who should get a coupon? Contrast targeting by purchase probability with targeting by uplift.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Purchase probability ranks customers by P(buy | x), which favours people who would buy anyway; the coupon then just subsidizes existing purchases. Uplift ranks by τ(x) = P(buy | coupon, x) − P(buy | no coupon, x), the incremental effect. Target where τ(x) × margin exceeds the coupon cost. Estimating uplift requires randomized (or known-propensity) data, and evaluation uses policy value on held-out randomized data, not prediction accuracy.
+:::
+
+**Q2 (medium).** Explain the T-learner and its main weakness.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Fit separate outcome models on treated and control units and take the difference of predictions. Weakness: each model is regularized separately toward predicting outcomes, not differences, so their errors don’t cancel; the difference shows spurious heterogeneity. With imbalanced arms, the smaller arm’s model is noisier, worsening this. The X-learner, R-learner, DR-learner, or causal forests address it by targeting the effect directly.
+:::
+
+**Q3 (high).** Walk through DML for a partially linear model. Why orthogonalization and why cross-fitting?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Model Y = θD + g(X) + ε, D = m(X) + v. Residualize: Ỹ = Y − ℓ̂(X), D̃ = D − m̂(X), with ℓ = E\[Y | X\] and m = E\[D | X\] learned by ML; regress Ỹ on D̃. Orthogonalization: the score’s derivative with respect to nuisances is zero, so first-order errors in ℓ̂, m̂ don’t bias θ̂; bias is the product of nuisance errors, allowing n^(−1/4) rates. Without it, plug-in estimates inherit regularization bias. Cross-fitting: nuisances fit on other folds avoid overfitting bias, where in-sample residuals absorb noise and bias θ̂ (dramatically in the drill: 0.25 vs. truth 1.0), without the efficiency loss of a single sample split. Identification still requires unconfoundedness given X.
+:::
+
+**Q4 (high).** The true individual effect is never observed. How do you evaluate and compare CATE models?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Evaluate the decisions, on held-out randomized data or data with logged propensities. (1) Policy value: IPW or doubly robust estimate of mean outcome net of costs when treating by each model’s ranking at a fixed budget, compared with treat-all, treat-none, and random. (2) Qini/uplift curves and RATE for ranking quality with confidence intervals. (3) BLP test and GATES: do units with higher predicted effects actually have higher estimated effects? Also check stability across random seeds and time periods.
+:::
+
+**Q5 (high).** You have a causal forest. How do you turn it into a targeting policy and estimate its value before launch?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Use honest, cross-fitted CATE predictions; compute expected net value per unit, τ̂(x) × margin − cost; treat units with positive net value, or the top ones within budget. Optionally fit an interpretable policy tree on doubly robust scores for transparency. Estimate value on a held-out randomized sample (never the training sample) with the doubly robust policy value estimator and a confidence interval; compare with the current policy. Launch with a randomized holdout and a small exploration share to verify and keep learning, and monitor for drift.
+:::
+
+## 7. Coding drill: DML by hand, meta-learners, and policy value
+
+This 60-minute drill builds DML from scratch to show why cross-fitting matters, then estimates heterogeneous coupon effects and evaluates targeting policies on held-out randomized data. Python with numpy, statsmodels, and scikit-learn; it runs in about a minute.
+
+```{.python}
+import numpy as np
+import statsmodels.api as sm
+from sklearn.ensemble import HistGradientBoostingRegressor as GBR
+from sklearn.model_selection import KFold
+
+rng = np.random.default_rng(7)
+
+# ===== Part A: double/debiased ML, partially linear model =====
+n, p, theta = 10_000, 10, 1.0
+X = rng.normal(size=(n, p))
+g = np.sin(2 * X[:, 0]) + X[:, 1] ** 2 + X[:, 2] * X[:, 3]     # confounding in treatment
+m = np.cos(2 * X[:, 0]) + 2 * X[:, 1] ** 2 + X[:, 2] * X[:, 3]  # confounding in outcome
+d = g + rng.normal(size=n)
+y = theta * d + m + rng.normal(size=n)
+
+ols = sm.OLS(y, sm.add_constant(np.column_stack([d, X]))).fit(cov_type="HC1")
+
+# a deliberately flexible (overfitting) learner for the nuisance functions
+learner = lambda: GBR(max_iter=1000, learning_rate=0.3, max_leaf_nodes=127,
+                      min_samples_leaf=2, early_stopping=False)
+
+def dml(cross_fit=True, folds=5):
+    res_y, res_d = np.zeros(n), np.zeros(n)
+    if cross_fit:
+        for tr, te in KFold(folds, shuffle=True, random_state=0).split(X):
+            res_y[te] = y[te] - learner().fit(X[tr], y[tr]).predict(X[te])
+            res_d[te] = d[te] - learner().fit(X[tr], d[tr]).predict(X[te])
+    else:   # same data used to fit and to residualize
+        res_y = y - learner().fit(X, y).predict(X)
+        res_d = d - learner().fit(X, d).predict(X)
+    fit = sm.OLS(res_y, res_d).fit(cov_type="HC1")   # regress residual on residual
+    return fit.params[0], fit.bse[0]
+
+print(f"OLS with linear controls: {ols.params[1]:.3f} (SE {ols.bse[1]:.3f})")
+print("DML without cross-fitting: %.3f (SE %.3f)" % dml(cross_fit=False))
+print("DML with 5-fold cross-fitting: %.3f (SE %.3f)" % dml(cross_fit=True))
+
+# ===== Part B: heterogeneous effects from a randomized coupon test =====
+N = 40_000
+Z = rng.normal(size=(N, 5))
+w = rng.binomial(1, 0.5, N)                        # randomized coupon
+tau = np.where(Z[:, 0] > 0, 3.0, -0.5)             # some respond, some don't
+base = 10 + 2 * Z[:, 1] + Z[:, 2] ** 2
+yb = base + tau * w + rng.normal(0, 3, N)
+tr = np.arange(N) < N // 2; te = ~tr               # train / held-out halves
+
+# T-learner
+mu1 = GBR(max_iter=200).fit(Z[tr & (w == 1)], yb[tr & (w == 1)])
+mu0 = GBR(max_iter=200).fit(Z[tr & (w == 0)], yb[tr & (w == 0)])
+cate_t = mu1.predict(Z[te]) - mu0.predict(Z[te])
+# S-learner
+s = GBR(max_iter=200).fit(np.column_stack([Z[tr], w[tr]]), yb[tr])
+cate_s = (s.predict(np.column_stack([Z[te], np.ones(te.sum())]))
+          - s.predict(np.column_stack([Z[te], np.zeros(te.sum())])))
+
+# Policy evaluation on held-out data: treat the top 50% by predicted CATE
+yt, wt, taut = yb[te], w[te], tau[te]
+def policy_value(score, cost=1.0):
+    treat = score > np.median(score)
+    # IPW estimate (assignment probability 0.5), net of coupon cost
+    val = np.mean(np.where(treat, wt * yt / 0.5, (1 - wt) * yt / 0.5)) - cost * treat.mean()
+    true = np.mean(base[te] + taut * treat) - cost * treat.mean()
+    return val, true
+
+for name, sc in [("T-learner", cate_t), ("S-learner", cate_s),
+                 ("Random", rng.normal(size=te.sum()))]:
+    v, t = policy_value(sc)
+    print(f"{name:9s} corr with true tau {np.corrcoef(sc, taut)[0, 1]:.2f}; "
+          f"policy value {v:.2f} (true {t:.2f})")
+print(f"Treat everyone {np.mean(wt * yt / 0.5) - 1.0:.2f}; "
+      f"treat no one {np.mean((1 - wt) * yt / 0.5):.2f}")
+```
+
+**Results from a test run (seed 7)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| OLS with linear controls | 2.113 (SE 0.017) | Nonlinear confounding biases OLS (truth 1.0) |
+| DML, overfitting learner, no cross-fitting | 0.249 (SE 0.022) | In-sample residuals absorb noise: severe bias |
+| Same learner, 5-fold cross-fitting | 0.975 (SE 0.019) | Cross-fitting rescues it |
+| Correlation with true τ: S / T / random | 0.98 / 0.90 / 0.01 | T-learner noisier, as expected |
+| Policy value, S / T / random (true) | 11.97 (12.00) / 11.96 (11.96) / 11.15 (11.13) | IPW recovers true policy values |
+| Treat everyone / treat no one | 11.19 / 11.05 | Targeting beats both |
+
+**Extensions**
+
+1. Implement the DR-learner: compute cross-fitted AIPW pseudo-outcomes on the training half and regress them on Z.
+2. Build GATES: split held-out units into quintiles of predicted CATE and estimate the mean effect in each with the difference in means.
+3. Make treatment imbalanced (assign the coupon with probability 0.1) and compare how S- and T-learners degrade; then fix the policy value formula’s propensities.
+4. Install `econml` or `doubleml` and check their DML estimate matches Part A’s cross-fitted one.
+
+## 8. Self-check quiz
+
+Ready for Day 8 if you can answer 8 of these 10 without looking back.
+
+- ☐ Write the partially linear model and the partialling-out estimator.
+- ☐ What is Neyman orthogonality, and why does it allow slow nuisance convergence rates?
+- ☐ Why does DML without cross-fitting fail with flexible learners?
+- ☐ What does DML not solve?
+- ☐ Compare S-, T-, and DR-learners in one sentence each.
+- ☐ What is honesty in causal forests, and why does it matter for inference?
+- ☐ Describe the BLP test and GATES.
+- ☐ Write the IPW estimator of a policy’s value with known propensities.
+- ☐ What is a Qini curve, and what would a flat one mean?
+- ☐ Why can’t you evaluate a new targeting policy using data from an old deterministic policy?
+
+::: {.callout-tip collapse="true" title="Answers to the trickier items"}
+Orthogonality: the score’s derivative with respect to nuisance functions is zero at the truth, so the estimator’s bias depends on the product of the two nuisance errors; each at n^(−1/4) gives a product at n^(−1/2). DML doesn’t solve identification: unobserved confounders still bias it. Flat Qini: the model ranks no better than random. Old deterministic policy: some customer types were never (or always) treated, so there is no overlap to estimate what would happen under a different assignment.
+:::
+
+## Recent papers for your notes
+
+Recent work on causal machine learning. Summaries are in my own words from abstracts and published descriptions; papers without links can be found by searching the title.
+
+### 1. Chernozhukov, Demirer, Duflo & Fernández-Val, “Generic Machine Learning Inference on Heterogeneous Treatment Effects in Randomized Experiments” (Fisher-Schultz Lecture)
+
+- **Source:** delivered at the Econometric Society World Congress 2020; latest version [arXiv:1712.04802](https://arxiv.org/abs/1712.04802v4) (v8, 2023). R package: GenericML.
+- **What it is:** instead of trying to estimate the CATE consistently, it targets features of it that can be estimated with valid inference: the best linear predictor (BLP) of the effect on an ML proxy, sorted group average effects (GATES), and characteristics of the most and least affected units (CLAN). Inference repeats the data split many times and takes medians, with an adjusted significance level.
+- **Why it matters:** this is the source of the BLP and GATES tests in Section 3 of this lesson, which are the tools for proving heterogeneity is real before acting on it.
+- **Note prompts:** Why aim for features of the CATE rather than the CATE itself? How does median-of-splits inference work, and why the level adjustment? Write the BLP regression.
+
+### 2. Kennedy (2023), “Towards Optimal Doubly Robust Estimation of Heterogeneous Causal Effects”
+
+- **Source:** *Electronic Journal of Statistics* 17.
+- **What it is:** develops the DR-learner (regress cross-fitted AIPW pseudo-outcomes on covariates) and gives error guarantees showing it can nearly match an oracle that knows the true pseudo-outcomes.
+- **Why it matters:** the theory behind the DR-learner in Section 2’s table, and a principled default for CATE estimation.
+- **Note prompts:** What is the oracle comparison? What conditions make the DR-learner close to it? When do extreme propensities hurt?
+
+### 3. Chernozhukov, Hansen, Kallus, Spindler & Syrgkanis (2024), *Applied Causal Inference Powered by ML and AI*
+
+- **Source:** free online book (search the title).
+- **What it is:** a textbook treatment of DML, causal forests, heterogeneity, and causal inference with modern ML, with Python and R notebooks.
+- **Why it matters:** the most complete reference for Days 5–7 in one place.
+- **Note prompts:** Work through the DML and heterogeneity chapters’ notebooks; note where their recommendations differ from this lesson.
+
+### 4. Wager (2024), *Causal Inference: A Statistical Learning Approach*
+
+- **Source:** book by Stefan Wager (search the title).
+- **What it is:** a graduate text building causal inference from a statistical-learning perspective: AIPW, policy learning, heterogeneous effects, and experiments.
+- **Why it matters:** the policy-learning chapters deepen Section 4 of this lesson.
+- **Note prompts:** Summarize its treatment of policy learning and regret. How does it connect AIPW scores to targeting?
+
+## References
+
+- Athey, S., & Imbens, G. (2016). Recursive partitioning for heterogeneous causal effects. *Proceedings of the National Academy of Sciences*, 113(27), 7353–7360.
+- Athey, S., Tibshirani, J., & Wager, S. (2019). Generalized random forests. *Annals of Statistics*, 47(2), 1148–1178.
+- Athey, S., & Wager, S. (2021). Policy learning with observational data. *Econometrica*, 89(1), 133–161.
+- Chernozhukov, V., Chetverikov, D., Demirer, M., Duflo, E., Hansen, C., Newey, W., & Robins, J. (2018). Double/debiased machine learning for treatment and structural parameters. *Econometrics Journal*, 21(1), C1–C68.
+- Chernozhukov, V., Demirer, M., Duflo, E., & Fernández-Val, I. Generic machine learning inference on heterogeneous treatment effects in randomized experiments. arXiv:1712.04802 (v8, 2023).
+- Chernozhukov, V., Hansen, C., Kallus, N., Spindler, M., & Syrgkanis, V. (2024). *Applied Causal Inference Powered by ML and AI*. Online book.
+- Kennedy, E. H. (2023). Towards optimal doubly robust estimation of heterogeneous causal effects. *Electronic Journal of Statistics*, 17(2), 3008–3049.
+- Künzel, S. R., Sekhon, J. S., Bickel, P. J., & Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. *Proceedings of the National Academy of Sciences*, 116(10), 4156–4165.
+- Nie, X., & Wager, S. (2021). Quasi-oracle estimation of heterogeneous treatment effects. *Biometrika*, 108(2), 299–319.
+- Robinson, P. M. (1988). Root-N-consistent semiparametric regression. *Econometrica*, 56(4), 931–954.
+- Wager, S. (2024). *Causal Inference: A Statistical Learning Approach*. Book manuscript.
+- Wager, S., & Athey, S. (2018). Estimation and inference of heterogeneous treatment effects using random forests. *Journal of the American Statistical Association*, 113(523), 1228–1242.
+- Yadlowsky, S., Fleming, S., Shah, N., Brunskill, E., & Wager, S. (2025). Evaluating treatment prioritization rules via rank-weighted average treatment effects. *Journal of the American Statistical Association*, 120(549), 38–51.

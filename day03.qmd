@@ -1,0 +1,444 @@
+---
+title: "Day 3 — Difference-in-differences and event studies"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day03_drill.py`](code/day03_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist: formal results, Amazon-style applications, and interview phrasing. DiD is the workhorse of applied economics at tech companies because so many changes roll out without randomization. Budget 5–6 hours.
+
+## 1. The canonical 2×2 design
+
+DiD replaces “treatment is as good as random” with “treated and control units would have trended alike.” It identifies the ATT, not the ATE, and its credibility rests entirely on that counterfactual trend.
+
+### Theory
+
+Two groups (treated G = 1, control G = 0), two periods (pre, post). Under **parallel trends** in untreated potential outcomes,
+
+$$
+E[Y_{post}(0) - Y_{pre}(0) \mid G{=}1] = E[Y_{post}(0) - Y_{pre}(0) \mid G{=}0]
+$$
+
+and **no anticipation** (Y\_pre(1) = Y\_pre(0) for the treated), the ATT in the post period is identified:
+
+$$
+\text{ATT} = \big(E[Y_{post}|G{=}1] - E[Y_{pre}|G{=}1]\big) - \big(E[Y_{post}|G{=}0] - E[Y_{pre}|G{=}0]\big)
+$$
+
+The regression Yᵢₜ = αᵢ + λₜ + τDᵢₜ + εᵢₜ with unit and time fixed effects gives the same number in the 2×2 case.
+
+**What parallel trends does and does not require.**
+
+- Levels may differ; only trends must match. Unit fixed effects absorb permanent differences.
+- It is an assumption about *untreated* outcomes in the post period, so it can never be tested directly; pre-trends are only indirect evidence (Section 2).
+- It is scale-dependent: parallel in levels generally rules out parallel in logs unless baseline levels are equal. Choose the scale from the economics (are shocks additive or proportional?) before seeing results.
+- It allows treatment to be chosen based on fixed characteristics, but not on anticipated shocks to the outcome (Ashenfelter’s dip: units treated because of a temporary dip will mean-revert and look treated).
+
+**Inference.** Outcomes are serially correlated within units, so conventional standard errors over-reject badly (Bertrand, Duflo & Mullainathan, 2004). Cluster at the level of treatment assignment. With few treated clusters, use the wild cluster bootstrap or randomization-style placebo inference; with a single treated unit, move to synthetic control (Day 5).
+
+### Applied: a policy change in one country
+
+Amazon changes its returns policy in Germany but not in France. Outcome: monthly orders per active customer.
+
+- ATT = (Germany post − pre) − (France post − pre).
+- Threats: different seasonality or macro shocks (energy prices, holidays); simultaneous changes in Germany (a marketing campaign, a competitor’s exit); anticipation if the change was announced early.
+- Better: use several control countries, show 2–3 years of monthly pre-trends, and check a placebo outcome that should not respond (for example, digital subscriptions that aren’t returnable).
+- Inference: with one treated country, conventional clustering fails; use placebo-in-time and placebo-in-space tests, or synthetic control.
+
+**How to say it:** “DiD gives me the ATT under parallel trends in untreated outcomes. I’d justify that with long pre-trends and placebo outcomes, cluster at the assignment level, and be explicit that the scale, levels or logs, is part of the assumption.”
+
+## 2. Event studies
+
+An event study traces the effect period by period relative to adoption. It shows dynamics and offers pre-period coefficients as a check on parallel trends, but that check is weaker than most people treat it.
+
+### Theory
+
+With adoption time Gᵢ and relative time e = t − Gᵢ, the dynamic specification is:
+
+$$
+Y_{it} = \alpha_i + \lambda_t + \sum_{e \neq -1} \beta_e \,\mathbf{1}\{t - G_i = e\} + \varepsilon_{it}
+$$
+
+- **Normalization:** omit e = −1, so each βₑ is relative to the period just before adoption. Bin distant leads and lags (for example, e ≤ −6 and e ≥ 12) or drop them, and say which.
+- **Pre-period coefficients** (βₑ for e < −1) near zero are consistent with parallel trends and no anticipation. With staggered timing and a TWFE event study, though, the leads themselves can be contaminated by effects from other periods, so they can look non-zero without a true pre-trend, or hide one (Sun & Abraham, 2021); use the estimators in Section 3 to build the plot.
+- **Post-period coefficients** trace dynamic effects: ramp-up, persistence, fade-out.
+
+**Limits of pre-trend tests (Roth, 2022).**
+
+- **Low power:** a pre-trend large enough to bias results meaningfully may be statistically undetectable, especially with noisy data.
+- **Pre-test bias:** reporting only studies that pass a pre-trend test selects samples where noise happened to offset a true trend, which can make the post-period bias *worse*.
+- **Remedy:** report what violation size the test could detect, and use sensitivity analysis that asks how large a post-period deviation from parallel trends would overturn the conclusion (Section 4).
+
+**Anticipation.** If units react before formal adoption (customers delay purchases after a price cut is announced, sellers stock up before a fee change), pre-period coefficients will move just before e = 0. Fix: re-define the reference period as the last period before anticipation could start (for example, e = −3), and treat effects from there onward as part of the treatment.
+
+**Staggered timing caveat.** With treatment adopted at different times, the TWFE event-study coefficients above can be contaminated: each βₑ can pick up effects from other relative periods (Sun & Abraham, 2021). Section 3 gives the fix.
+
+### Applied: reading an event-study plot
+
+A new seller-onboarding flow is adopted by sellers at different dates. Outcome: listings created per month.
+
+| Pattern in the plot | Interpretation | Response |
+| --- | --- | --- |
+| Leads flat near zero, lags rise then plateau | Credible effect with ramp-up | Report the plateau as the steady state |
+| Leads trending upward into e = 0 | Selection on growth: fast-growing sellers adopted first | Control for pre-period growth, use not-yet-treated controls, sensitivity analysis |
+| Dip at e = −1 or −2 then jump | Ashenfelter’s dip or anticipation | Move the reference period earlier; check why sellers adopted |
+| Lags drift back to zero | Effect fades (novelty) or later control contamination | Check composition of units at long lags |
+
+**How to say it:** “Flat leads are necessary but not sufficient: pre-trend tests are often underpowered. I’d report the detectable pre-trend size and a sensitivity analysis showing how much non-parallel drift would overturn the result.”
+
+## 3. Staggered adoption: why TWFE fails and what replaces it
+
+When units adopt at different times and effects vary over time, the standard two-way fixed effects regression can badly misstate the effect, even flip its sign. This is the single most likely “advanced” DiD question in an interview.
+
+### Theory
+
+**Why TWFE can go wrong at all.** TWFE is an *outcome model*: it assumes $E[\varepsilon_{it} \mid i, t] = \alpha_i + \tau_t$, not that treatment timing is as good as random given unit and period (no assignment rule can be additive in unit and time). Under an outcome model the regression's weights on unit-period effects are the realized (ex-post) weights, and some are negative; under a design they would average to non-negative weights (Day 1, Section 4, "Two routes to identification"). The smallest example: two periods, one group treated in both periods and one treated only in period 2. TWFE compares the switchers' change with the always-treated group's change, so it estimates the switchers' effect *minus* the growth in the always-treated group's effect, which can be negative even when every effect is positive.
+
+**Goodman-Bacon decomposition (2021).** The static TWFE coefficient τ̂ is a weighted average of every possible 2×2 DiD in the data:
+
+- Treated vs. never-treated (clean).
+- Early-treated vs. later-treated, before the later group adopts (clean).
+- **Later-treated vs. already-treated** (a “forbidden comparison”): the already-treated group serves as a control.
+
+Weights depend on group sizes and on the variance of the treatment indicator, so groups treated mid-panel get the most weight, a feature of OLS, not of economic importance.
+
+**Why forbidden comparisons bias.** If effects grow over time, the already-treated group’s outcomes keep rising after adoption. Using it as a control subtracts that growth from the later group’s effect. De Chaisemartin & D’Haultfœuille (2020) show some cell-level effects then enter with **negative weights**, so TWFE can be negative even when every true effect is positive. With homogeneous, constant effects, TWFE is fine; the problem is heterogeneity across cohorts or over time since adoption.
+
+**Heterogeneity-robust estimators** all share one idea: only compare treated units with units that are not (yet) treated.
+
+| Estimator | How it works | Notes |
+| --- | --- | --- |
+| Callaway & Sant’Anna (2021) | Estimate ATT(g, t) for each adoption cohort g and period t against never-treated or not-yet-treated units, then aggregate | Flexible aggregation (overall, by cohort, event time); supports covariates via doubly robust DiD |
+| Sun & Abraham (2021) | Event-study regression with cohort × relative-time interactions, then weighted by cohort shares | Fixes contaminated event-study leads and lags |
+| Borusyak, Jaravel & Spiess (2024): imputation | Fit unit and time fixed effects on untreated observations only, impute Y(0) for treated cells, average Y − Ŷ(0) | Efficient under homoskedastic errors; clear logic |
+| de Chaisemartin & D’Haultfœuille | Compare switchers with non-switchers period by period | Handles treatment switching on and off |
+| Stacked DiD | Build a clean 2×2 dataset per cohort, stack, estimate with cohort-specific fixed effects | Intuitive; weighting needs care |
+
+**Choosing the control group.** Never-treated units are cleanest if they are comparable; if never-treated units differ systematically (for example, they never adopt because they’re small), use not-yet-treated units, which requires no anticipation.
+
+### Applied: what the simulation in Section 7 shows
+
+In the drill, 300 fulfillment centers adopt a new process in month 6, 12, 18, or never; effects grow with time since adoption and are larger for the earliest cohort.
+
+| Estimator | Estimate |
+| --- | --- |
+| True ATT (average over treated center-months) | 3.81 |
+| Static TWFE | 1.59 |
+| Callaway–Sant’Anna, never-treated controls | 3.67 |
+
+TWFE understates the effect by about 60%, because later cohorts are compared with early cohorts whose effects are still growing.
+
+**How to say it:** “With staggered adoption and growing effects, TWFE uses already-treated units as controls and can even get the sign wrong. I’d estimate cohort-by-period ATTs with Callaway–Sant’Anna or the imputation estimator, using not-yet-treated units as controls, and aggregate them explicitly.”
+
+## 4. Robustness and extensions
+
+A DiD result is persuasive when it survives the obvious attacks on parallel trends. These are the standard tools to anticipate them.
+
+### Theory
+
+**Sensitivity to parallel-trends violations (Rambachan & Roth, 2023).** Rather than assume parallel trends hold exactly, bound how far the post-period trend difference can deviate:
+
+- **Relative magnitudes:** post-period violations are at most M̄ times the largest pre-period violation. Report the “breakdown” M̄ at which the confidence set first includes zero.
+- **Smoothness:** the trend difference can change slope by at most M per period, which allows linear pre-trends to continue.
+
+This replaces a binary pre-trend test with a statement like: “The effect stays significant unless post-period violations are more than 1.5 times the worst pre-period violation.”
+
+**Conditional parallel trends.** If trends plausibly differ by observable characteristics (large vs. small sellers, urban vs. rural regions), assume parallel trends *conditional* on X. Sant’Anna & Zhao (2020) give a doubly robust DiD estimator combining outcome regression and propensity weighting. Do **not** control for time-varying covariates affected by treatment; that is a bad control (Day 1, Section 5).
+
+**Triple differences (DDD).** Add a third dimension that is unaffected by treatment to absorb group-specific shocks. Example: compare eligible vs. ineligible products, in treated vs. control regions, before vs. after. DDD requires only that the *difference* in trends between eligible and ineligible products is the same across regions. That holds if parallel trends holds for both product groups, but it is a different assumption from parallel trends for eligible products alone: neither implies the other. Formally the DDD estimand is $[E\Delta Y_{11} - E\Delta Y_{01}] - [E\Delta Y_{10} - E\Delta Y_{00}]$ (eligibility first index, region second), and if the ineligible products are also affected by the policy it identifies a *difference* in effects, not the effect on eligible products.
+
+**Unit-specific linear trends.** Adding αᵢ × t can absorb differential trends, but also absorbs dynamic treatment effects that grow linearly, biasing estimates toward zero. Prefer the Rambachan–Roth framework.
+
+**Continuous exposure.** Often everyone is hit by the same policy but with different intensity. Card (1992) studied the 1990 federal minimum-wage increase using each state's share of teenage workers paid below the new minimum as exposure $E_i$:
+
+$$
+Y_{it} = \beta\,(E_i \times \text{Post}_t) + \alpha_i + \tau_t + \varepsilon_{it}, \qquad \hat\beta = \frac{\operatorname{Cov}(E_i, \Delta Y_i)}{\operatorname{Var}(E_i)}
+$$
+
+The identifying assumption is that untreated changes $E[\Delta Y_i(0) \mid E_i]$ do not vary with exposure. With heterogeneous effects, comparing high- with low-exposure units needs a stronger assumption, because high-exposure units may also have different effects per unit of dose (Callaway, Goodman-Bacon & Sant'Anna; see Recent papers). Finkelstein (2007) uses the same design for Medicare's introduction. *Amazon:* a national fee change hits sellers in proportion to their pre-period share of sales in the affected category.
+
+**DiD or a lagged dependent variable?** Two non-nested assumptions:
+
+- DiD: untreated *changes* don't depend on treatment, $E[Y_t(0) - Y_{t-1}(0) \mid D]$ constant.
+- Lagged dependent variable (LDV): treatment is as good as random given last period's outcome, $E[Y_t(0) \mid D, Y_{t-1}] = E[Y_t(0) \mid Y_{t-1}]$.
+
+They answer different selection stories. If customers were *targeted because their spending dipped*, selection is on the lag and DiD will mistake mean reversion for an effect; the LDV model fits the assignment rule. If units differ by a fixed level, DiD fits. A useful bracketing result: if LDV is right, DiD overstates a positive effect; if DiD is right, LDV understates it, so the two estimates bound the effect (Angrist & Pischke, 2009, Section 5.4). Don't combine unit fixed effects with a lagged outcome in short panels (Nickell bias).
+
+**The straight-line test.** Before trusting a post-period jump, ask whether a straight line through the pre-period confidence intervals, extended forward, would explain it. If it would, the plot is not convincing; the more curvature a confounding trend would need, the stronger the result. Rambachan–Roth's smoothness restriction formalizes this.
+
+**Placebo checks.** Fake treatment dates in the pre-period; outcomes that should not respond; control groups that should show nothing.
+
+### Applied: a fee change for some product categories
+
+Amazon cuts referral fees for home goods in the US only. Outcome: new listings.
+
+1. **DiD:** US home goods vs. EU home goods, before vs. after. Threat: US-specific shocks (a US marketing push, holidays) hit all US categories.
+2. **DDD:** add US vs. EU non-home categories. The DDD removes US-wide shocks and home-goods-wide global trends.
+3. **Sensitivity:** report the Rambachan–Roth breakdown value for the DDD event study.
+4. **Placebo:** run the same DDD with a fake date one year earlier; it should show no effect.
+
+**How to say it:** “To defend the trend assumption I’d use a triple difference to net out market-wide shocks, a doubly robust estimator if trends depend on seller size, and report a Rambachan–Roth breakdown value instead of just a pre-trend p-value.”
+
+## 5. End-to-end case: robotics rollout across fulfillment centers
+
+This worked case strings the whole lesson together in the order you’d present it in an interview.
+
+**Prompt:** “Amazon rolled out a new robotic picking system to fulfillment centers over 18 months. Leadership asks: did it reduce cost per unit shipped, and by how much?”
+
+**1. Clarify the question and estimand.**
+
+- Outcome: cost per unit shipped (labour + equipment + overhead), monthly per center. Secondary: units per labour hour, injury rate, on-time shipping.
+- Estimand: ATT for adopting centers, by months since adoption (ramp-up matters for ROI), plus an overall average over the first 12 months.
+- Decision: whether to extend to remaining centers. That needs the effect for *not-yet-adopted* centers (an ATU-type question), so heterogeneity matters.
+
+**2. Understand the assignment.** Ask how the rollout order was chosen. If it was driven by construction schedules or vendor capacity, timing is plausibly unrelated to cost trends. If the newest or largest centers went first, adoption is correlated with characteristics that may affect cost trends.
+
+**3. Identification.** Staggered DiD with not-yet-adopted centers as controls. Parallel trends: in the absence of robotics, early and late adopters’ costs would have evolved alike. Possibly conditional on center size and age (doubly robust DiD).
+
+**4. Estimation.** Callaway–Sant’Anna ATT(g, t), aggregated to an event study and an overall ATT. Cluster standard errors by center. Not TWFE, because effects likely grow as staff learn the system.
+
+**5. Threats and checks.**
+
+| Threat | Check |
+| --- | --- |
+| Early adopters were on different cost trends | Event-study leads; Rambachan–Roth sensitivity |
+| Other changes coincided (new software, staffing policy) | Timeline of all center-level changes; placebo outcomes |
+| Volume shifted from adopting to non-adopting centers (spillover) | Network-level costs; check volume reallocation |
+| Composition: product mix changes when robotics arrive | Control for pre-period mix; analyze within product categories |
+| Learning: early cohorts are a different technology vintage | Effects by cohort; don’t extrapolate early ramp-ups |
+
+**6. Recommendation.** Translate the event-study estimate into dollars: steady-state cost reduction per unit × annual volume, minus capital cost, compared across center types. If effects are concentrated in large centers, prioritize remaining large centers and pilot in small ones.
+
+**How to say it (30-second version):** “I’d treat this as staggered DiD with not-yet-adopted centers as controls, estimated with Callaway–Sant’Anna rather than TWFE because effects likely ramp up. I’d check pre-trends and sensitivity, watch for volume shifting between centers, and report the steady-state savings by center type to decide where to roll out next.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Your pre-trends look flat. Does that prove parallel trends?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+No. Parallel trends concerns untreated outcomes in the post period, which are never observed. Flat leads are consistent with it but tests are often underpowered: a violation big enough to matter may be undetectable. Conditioning on passing a pre-test can also worsen bias (Roth, 2022). I’d report the minimum detectable pre-trend, run a Rambachan–Roth sensitivity analysis, and add placebo outcomes and placebo dates. The economics of why units were treated when they were matters more than the p-value on leads.
+:::
+
+**Q2 (medium).** At what level do you cluster standard errors in a DiD, and why?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+At the level of treatment assignment (for example, region if regions adopt), because outcomes are serially correlated within units and treatment is constant within assignment clusters over long stretches; unclustered errors over-reject heavily (Bertrand, Duflo & Mullainathan). With few clusters (there is no sharp cutoff; be cautious below roughly 30–50, especially if cluster sizes are unbalanced), use the wild cluster bootstrap; with very few treated clusters, use randomization or placebo inference, or synthetic control for a single treated unit.
+:::
+
+**Q3 (medium).** Should you analyze revenue in levels or logs in a DiD?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+The choice is part of the identifying assumption: parallel trends in levels and in logs are generally incompatible when groups start at different levels. Choose from the economics: if shocks are proportional (seasonality scales with size), logs; if additive, levels. Check pre-trends on both scales; if only one looks parallel, that’s informative. With many zeros, avoid log(1 + y) (its estimates depend on units); use levels, Poisson pseudo-maximum likelihood for proportional effects, or separate extensive and intensive margins.
+:::
+
+**Q4 (high).** A feature rolled out to sellers in waves over 12 months; effects grow with use. Why might TWFE give the wrong sign, and what do you use instead?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+TWFE averages all 2×2 comparisons, including later adopters vs. already-treated sellers. Because early adopters’ effects keep growing, using them as controls subtracts that growth, and some cell effects get negative weight; with strong dynamics, the coefficient can be negative even if all effects are positive. Use Callaway–Sant’Anna ATT(g, t) with not-yet-treated controls, Sun–Abraham interaction-weighted event studies, or the Borusyak–Jaravel–Spiess imputation estimator, and aggregate explicitly (by event time for dynamics, overall for the ROI).
+:::
+
+**Q5 (high).** Sites were chosen for a program because they were underperforming. How does that threaten DiD, and what can you do?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Selection on a transitory dip (Ashenfelter’s dip): underperforming sites tend to mean-revert, so post-period improvement would happen anyway, overstating the effect. Diagnose with event-study leads showing a dip right before adoption. Remedies: match or reweight on pre-period levels *and* trajectories (with care, as matching on noisy pre-period outcomes can itself induce regression-to-the-mean bias); use a longer baseline excluding the dip window; compare with sites that qualified on the selection rule but were not treated (a regression-discontinuity flavour if there was a threshold); report sensitivity bounds.
+:::
+
+## 7. Coding drill: TWFE vs. a heterogeneity-robust estimator
+
+This 45-minute drill simulates a staggered rollout with growing effects and builds a Callaway–Sant’Anna-style estimator by hand, so you understand what the packages do. Python with numpy, pandas, and statsmodels.
+
+```{.python}
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+
+rng = np.random.default_rng(3)
+
+# Panel: 300 fulfillment centers, 24 months; cohorts adopt in month 6, 12, 18, or never (0)
+n_units, T = 300, 24
+cohorts = rng.choice([6, 12, 18, 0], size=n_units, p=[0.25, 0.25, 0.25, 0.25])
+unit_fe = rng.normal(0, 2, n_units)
+rows = []
+for i in range(n_units):
+    g = cohorts[i]
+    for t in range(1, T + 1):
+        treated = g > 0 and t >= g
+        e = t - g if g > 0 else None
+        # effect grows with time since adoption; earliest cohort gains more
+        effect = (1.0 + 0.3 * e) * (1.5 if g == 6 else 1.0) if treated else 0.0
+        y = 10 + unit_fe[i] + 0.2 * t + effect + rng.normal(0, 1)
+        rows.append((i, t, g, int(treated), effect, y))
+df = pd.DataFrame(rows, columns=["unit", "t", "g", "d", "effect", "y"])
+true_att = df.loc[df.d == 1, "effect"].mean()
+
+# ---- 1. Static TWFE ----
+twfe = smf.ols("y ~ d + C(unit) + C(t)", data=df).fit(
+    cov_type="cluster", cov_kwds={"groups": df.unit})
+print(f"True ATT: {true_att:.2f}   Static TWFE: {twfe.params['d']:.2f}")
+
+# ---- 2. ATT(g, t) with never-treated controls, base period g - 1 ----
+def att_gt(g, t):
+    base = g - 1
+    tr, ct = df[df.g == g], df[df.g == 0]
+    dy_tr = tr[tr.t == t].set_index("unit").y - tr[tr.t == base].set_index("unit").y
+    dy_ct = ct[ct.t == t].set_index("unit").y - ct[ct.t == base].set_index("unit").y
+    return dy_tr.mean() - dy_ct.mean(), len(dy_tr)
+
+res = []
+for g in [6, 12, 18]:
+    for t in range(1, T + 1):
+        if t != g - 1:
+            a, w = att_gt(g, t)
+            res.append((g, t, t - g, a, w))
+gt = pd.DataFrame(res, columns=["g", "t", "e", "att", "w"])
+
+post = gt[gt.e >= 0]
+print(f"CS overall ATT: {np.average(post.att, weights=post.w):.2f}")
+
+# ---- 3. Event-study aggregation ----
+gt["aw"] = gt.att * gt.w
+agg = gt.groupby("e")[["aw", "w"]].sum()
+print((agg.aw / agg.w).loc[-5:6].round(2).to_string())
+```
+
+**Results from a test run (seed 3)**
+
+| Quantity | Value |
+| --- | --- |
+| True ATT (average over treated center-months) | 3.81 |
+| Static TWFE | 1.59 (about 60% too low) |
+| Callaway–Sant’Anna-style overall ATT | 3.67 |
+| Event study, e = −5 to −2 | −0.11, 0.18, −0.09, 0.01 (flat: no pre-trend) |
+| Event study, e = 0 to 6 | 0.94, 1.42, 1.85, 2.08, 2.40, 2.72, 3.08 (ramp-up) |
+
+**Extensions**
+
+1. Make effects constant (`effect = 2.0`) and confirm TWFE now recovers the truth: heterogeneity is what breaks it.
+2. Switch controls to not-yet-treated units: for each (g, t), use units with g’ > t or g’ = 0.
+3. Implement the imputation estimator: fit unit and time fixed effects on untreated rows only, predict Y(0) for treated rows, and average Y − Ŷ(0).
+4. Add a pre-trend for the earliest cohort (+0.1 per month before adoption) and watch the leads and the bias.
+
+## 8. Self-check quiz
+
+Ready for Day 4 if you can answer 8 of these 10 without looking back.
+
+- ☐ State parallel trends precisely, in potential-outcome notation, and say what DiD identifies.
+- ☐ Why can’t parallel trends hold in both levels and logs when groups start at different levels?
+- ☐ What is Ashenfelter’s dip, and how does it bias DiD?
+- ☐ Why do conventional standard errors over-reject in DiD, and what do you do with 8 treated regions?
+- ☐ What are two limitations of pre-trend tests?
+- ☐ Explain a “forbidden comparison” in staggered DiD and why it causes bias.
+- ☐ Contrast Callaway–Sant’Anna and the imputation estimator in one sentence each.
+- ☐ When should you use not-yet-treated rather than never-treated controls?
+- ☐ What does a Rambachan–Roth breakdown value of M̄ = 0.5 mean?
+- ☐ Set up a triple difference for a fee change on one category in one country.
+
+::: {.callout-tip collapse="true" title="Answers to the trickier items"}
+Breakdown M̄ = 0.5: the result loses significance if post-period violations of parallel trends are as large as half the worst pre-period violation, which signals a fragile result. Not-yet-treated controls: when never-treated units are systematically different (they never adopt for a reason) and anticipation is ruled out. With 8 treated regions, use the wild cluster bootstrap or randomization/placebo inference.
+:::
+
+## Recent papers for your notes
+
+Recent methodology on difference-in-differences. Summaries are in my own words from abstracts and published descriptions.
+
+### 1. Baker, Callaway, Cunningham, Goodman-Bacon & Sant’Anna (2026), “Difference-in-Differences Designs: A Practitioner’s Guide”
+
+- **Source:** *Journal of Economic Literature* 64(2): 498–557. [AEA page](https://www.aeaweb.org/doi/10.1257/jel.20251650) · free version: [arXiv:2503.13323](https://arxiv.org/abs/2503.13323v3)
+- **What it is:** the new standard reference. It organizes DiD designs by building every complex design (multiple periods, staggered timing, covariates, weights) from simple 2×2 comparisons, so each estimator targets an explicit parameter. Running example: Medicaid expansion and adult mortality, with group-time ATTs and not-yet-treated comparison groups. A supplemental appendix covers treatments that turn on and off, continuous doses, and other extensions.
+- **Why it matters:** its framework answers the interview question “which estimator would you use and why?”, and it distinguishes non-robust estimates from estimates that target a different parameter.
+- **Note prompts:** How does the paper build complex designs from 2×2 blocks? How do covariates enter (conditional parallel trends, doubly robust)? What does it recommend for weighting and aggregation? Summarize the Medicaid example in five lines.
+
+### 2. de Chaisemartin & D’Haultfœuille (2023), “Two-Way Fixed Effects and Differences-in-Differences with Heterogeneous Treatment Effects: A Survey”
+
+- **Source:** *The Econometrics Journal* 26(3). Search the title for the open version.
+- **What it is:** a survey of why TWFE fails with heterogeneous effects (negative weights) and of the robust estimators for staggered, switching, and continuous treatments.
+- **Why it matters:** the go-to source when treatment switches on and off, a common pattern for platform features.
+- **Note prompts:** When do negative weights arise? Which estimator handles treatment switching off? How do they define effects for non-binary treatments?
+
+### 3. Callaway, Goodman-Bacon & Sant’Anna, “Difference-in-Differences with a Continuous Treatment”
+
+- **Source:** NBER working paper (updated 2024). Search the title for the latest version.
+- **What it is:** shows that with treatment intensity (dose), standard parallel trends identifies a mix of dose effects and selection across doses; comparing effects across doses needs a stronger assumption.
+- **Why it matters:** many Amazon interventions vary in intensity (discount size, ad spend, fee levels); this explains what a “dose-response DiD” can and can’t identify.
+- **Note prompts:** What is the extra assumption needed to compare doses? Define ATT(d) vs. ACRT (average causal response). What does a TWFE coefficient on a continuous treatment mix together?
+
+### 4. Rambachan & Roth (2023), “A More Credible Approach to Parallel Trends”
+
+- **Source:** *Review of Economic Studies* (already covered in Section 4 of this lesson).
+- **Note prompt:** after reading Paper 1, write how its recommendations on pre-trends and sensitivity build on this paper.
+
+## Roth & Hull explanations
+
+**Source:** Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull: [Ch. 6, Panel Data and Difference-in-Differences](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter6/Chapter6_v1_handout.pdf). MIT License; summarized in my own words. Jon Roth is also an author of two of this lesson’s key references (the 2023 DiD synthesis and Rambachan & Roth 2023).
+
+### 1. Parallel trends = stable selection bias
+
+The slides restate parallel trends in a way that connects directly to Day 1:
+
+$$
+\underbrace{E[Y_{i2}(0) \mid D=1] - E[Y_{i2}(0) \mid D=0]}_{\text{selection bias in period 2}} = \underbrace{E[Y_{i1}(0) \mid D=1] - E[Y_{i1}(0) \mid D=0]}_{\text{selection bias in period 1}}
+$$
+
+DiD doesn’t assume away selection bias; it assumes the bias is **the same in both periods**, so subtracting the pre-period gap removes it. That rules out time-varying confounders: anything that shifts treated and control groups differently over time.
+
+**Interview use:** “Heavy Prime users are different, but DiD only needs that difference to be stable around the change; my worry is anything that changed for them at the same time, like a concurrent promotion.”
+
+### 2. Event studies are a set of 2×2 comparisons
+
+With many periods, the event-study coefficient for period s is just a 2×2 DiD between period s and the reference period 0. Running the regression with treatment-by-period dummies reproduces these comparisons exactly, and replacing the treatment-group dummy with unit fixed effects gives the same coefficients. This makes event studies easy to explain: each dot on the plot is one simple DiD.
+
+**Example in the slides:** Medicaid expansion under the Affordable Care Act (Carey, Miller & Wherry 2020), comparing early-expansion states with non-expansion states: similar pre-trends, then effects after 2014.
+
+### 3. Two limits of pre-trends, in plain words
+
+- Parallel trends before treatment doesn’t guarantee they would have continued after.
+- Pre-trend estimates are often noisy, so “not significant” may not mean “zero”.
+
+(The formal versions of both points are Roth (2022) and Rambachan & Roth (2023), Sections 2 and 4 of this lesson.)
+
+### 4. Clustering, with the key practical rules
+
+- Panel outcomes are serially correlated (high earners this year are high earners next year), and treatment assigned at the state level is identical for everyone in a state.
+- Clustered standard errors allow correlation within a cluster and assume independence across clusters.
+- Cluster at least by unit; if treatment is assigned at a higher level (state, region, marketplace), cluster there.
+- The effective sample size is the **number of clusters**. With few clusters, clustered standard errors are biased downward; use the alternatives in Section 1 of this lesson. "Cluster at the level of treatment" is a good default, but the design is the real guide: a paired design randomized at the individual level still needs clustering by pair, and stacked data must be clustered by the original unit (Day 2, Section 5).
+
+### 5. Classic examples worth knowing
+
+| Study | Question | Design |
+| --- | --- | --- |
+| Hastings (2004) | Did a refinery buying a large gas-station chain raise or lower local gas prices? | Neighborhoods with vs. without the acquired stations, before vs. after the merger |
+| Card & Krueger (1994) | Does a minimum wage increase reduce employment? | New Jersey fast-food restaurants vs. neighboring Pennsylvania, before vs. after New Jersey’s increase |
+| Cengiz et al. (2019) | The same question at scale | 138 state minimum-wage changes (1976–2016), staggered event studies |
+
+The minimum-wage case also illustrates the slides’ caveats on generalization: historical increases were modest and effects were measured over the short run, so they may not predict effects of much larger increases.
+
+**Amazon translation:** Hastings’ design maps directly onto analyzing an acquisition or a new fulfillment center: compare markets exposed to the change with similar unexposed markets, before and after, with event-study pre-trends and clustering at the market level.
+
+## References
+- Angrist, J. D., & Pischke, J.-S. (2009). *Mostly Harmless Econometrics*. Princeton University Press.
+- Card, D. (1992). Using regional variation in wages to measure the effects of the federal minimum wage. *ILR Review*, 46(1), 22–37.
+- Finkelstein, A. (2007). The aggregate effects of health insurance: Evidence from the introduction of Medicare. *Quarterly Journal of Economics*, 122(1), 1–37.
+- Hull, P. *Applied Econometrics II* slides, Chapters 3–5 (Brown University, 2026). Summarized in our own words.
+- Nickell, S. (1981). Biases in dynamic models with fixed effects. *Econometrica*, 49(6), 1417–1426.
+
+- Baker, A., Callaway, B., Cunningham, S., Goodman-Bacon, A., & Sant'Anna, P. H. C. (2026). Difference-in-differences designs: A practitioner's guide. *Journal of Economic Literature*, 64(2), 498–557.
+- Bertrand, M., Duflo, E., & Mullainathan, S. (2004). How much should we trust differences-in-differences estimates? *Quarterly Journal of Economics*, 119(1), 249–275.
+- Borusyak, K., Jaravel, X., & Spiess, J. (2024). Revisiting event-study designs: Robust and efficient estimation. *Review of Economic Studies*, 91(6), 3253–3285.
+- Callaway, B., Goodman-Bacon, A., & Sant'Anna, P. H. C. Difference-in-differences with a continuous treatment. NBER Working Paper 32117 (revised 2024).
+- Callaway, B., & Sant'Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. *Journal of Econometrics*, 225(2), 200–230.
+- Card, D., & Krueger, A. B. (1994). Minimum wages and employment: A case study of the fast-food industry in New Jersey and Pennsylvania. *American Economic Review*, 84(4), 772–793.
+- Carey, C. M., Miller, S., & Wherry, L. R. (2020). The impact of insurance expansions on the already insured: The Affordable Care Act and Medicare. *American Economic Journal: Applied Economics*, 12(4), 288–318.
+- Cengiz, D., Dube, A., Lindner, A., & Zipperer, B. (2019). The effect of minimum wages on low-wage jobs. *Quarterly Journal of Economics*, 134(3), 1405–1454.
+- de Chaisemartin, C., & D'Haultfœuille, X. (2020). Two-way fixed effects estimators with heterogeneous treatment effects. *American Economic Review*, 110(9), 2964–2996.
+- de Chaisemartin, C., & D'Haultfœuille, X. (2023). Two-way fixed effects and differences-in-differences with heterogeneous treatment effects: A survey. *Econometrics Journal*, 26(3), C1–C30.
+- Goodman-Bacon, A. (2021). Difference-in-differences with variation in treatment timing. *Journal of Econometrics*, 225(2), 254–277.
+- Hastings, J. S. (2004). Vertical relationships and competition in retail gasoline markets: Empirical evidence from contract changes in Southern California. *American Economic Review*, 94(1), 317–328.
+- Rambachan, A., & Roth, J. (2023). A more credible approach to parallel trends. *Review of Economic Studies*, 90(5), 2555–2591.
+- Roth, J. (2022). Pretest with caution: Event-study estimates after testing for parallel trends. *American Economic Review: Insights*, 4(3), 305–322.
+- Sant'Anna, P. H. C., & Zhao, J. (2020). Doubly robust difference-in-differences estimators. *Journal of Econometrics*, 219(1), 101–122.
+- Sun, L., & Abraham, S. (2021). Estimating dynamic treatment effects in event studies with heterogeneous treatment effects. *Journal of Econometrics*, 225(2), 175–199.
+- Roth, J., with Hull, P. *Econ 1630* lecture slides, Chapter 6, Brown University. [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github) (MIT License).

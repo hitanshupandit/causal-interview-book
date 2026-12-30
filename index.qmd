@@ -1,0 +1,60 @@
+---
+title: "About this book"
+---
+
+A ten-day course in causal inference and machine learning for **economist interviews**, written for PhD economists and aimed mainly at Amazon. Each day takes about five to six hours. The aim is not to teach the methods for the first time but to make you fluent: able to state the result precisely, explain it intuitively, apply it to a business decision, and say it well under pressure.
+
+## How each day works
+
+Every topic follows the same pattern:
+
+- **Theory**: the formal result at PhD level, with intuition and a worked example before the formulas.
+- **Applied**: the same idea in an Amazon-style problem (pricing, delivery, Prime, sellers, marketplaces, coupons, thresholds).
+- **How to say it**: one or two sentences you could say in an interview.
+
+Each chapter then has an end-to-end business case, practice questions with model answers (click to reveal; answer aloud first), a coding drill with its actual output, a self-check quiz, notes on recent papers, and a references section.
+
+## The ten days
+
+| Day | Topic |
+| --- | --- |
+| [1](day01.qmd) | Causal foundations: potential outcomes, estimands, selection bias, randomization, regression and OVB, bad controls, DAGs, SUTVA and interference |
+| [2](day02.qmd) | A/B testing at scale: power, ratio metrics and the delta method, CUPED, multiple testing, peeking and sequential tests, SRM, novelty, cluster and switchback analysis |
+| [3](day03.qmd) | Difference-in-differences and event studies: 2×2 DiD, event studies, staggered adoption and TWFE problems, Callaway–Sant'Anna and imputation, sensitivity, triple differences |
+| [4](day04.qmd) | Instrumental variables and regression discontinuity: LATE, weak instruments, exclusion, price elasticity, encouragement designs, RD validity, bunching, and two paper deep dives |
+| [5](day05.qmd) | Observational methods and synthetic control: unconfoundedness, propensity scores, overlap, AIPW, sensitivity analysis, synthetic control and extensions |
+| [6](day06.qmd) | Machine learning for economists: bias–variance, cross-validation, model families, evaluation and calibration, leakage, prediction vs. causation, double selection |
+| [7](day07.qmd) | Causal machine learning: DML, meta-learners, causal forests, BLP and GATES, policy value and targeting |
+| [8](day08.qmd) | Demand, forecasting, and long-run effects: elasticities, diversion, logit and BLP, forecasting and the newsvendor, hierarchical Bayes, the surrogate index |
+| [9](day09.qmd) | Coding and business cases: SQL patterns, reading regression output, a case framework, five cases, metrics and Amazon-style write-ups |
+| [10](day10.qmd) | Job talk, Leadership Principles and STAR stories, and a full mock interview with a rubric |
+
+## Running the drills
+
+Every drill is a standalone script in [`code/`](code/). From the book's folder:
+
+```{.bash}
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python code/day03_drill.py
+```
+
+Days 2, 9 and 10 need only the standard library plus numpy and scipy; the others also need pandas, statsmodels and scikit-learn. The Day 7 drill takes about a minute; the rest take seconds.
+
+## Accuracy {#accuracy}
+
+- **Code.** Every results table reports the actual output of the drill script. All drills were re-run on 29 December 2026 with the versions in `requirements.txt` (scikit-learn 1.10, statsmodels 0.15). Three tables changed slightly from earlier runs because scikit-learn's learners changed between versions: Day 4 Paper 2 (DR estimates moved by up to 0.007), Day 6 (boosting AUC 0.763, previously 0.768), and Day 7 (two policy values swapped by 0.01). Other library versions may give small differences of the same kind. Two drills were added when Hull's materials were integrated (Day 4 Part D on recentering, Day 8 Part D on nonlinear outcomes); both were run on the same date.
+- **Papers.** Summaries are in our own words, from the papers or their abstracts and published descriptions. Where only an abstract was read, the text says so (for example, Sections 5–8 of Rakshit, Levis & Keele in Day 4). Some details, such as page numbers and a few author lists or years, came from reference lists and should be checked against the papers before you rely on them.
+- **Amazon.** The Amazon examples are illustrative business problems, not descriptions of internal data, systems, or results. Public sources on Amazon practice (for example, *Working Backwards* and the published Leadership Principles) are cited where used.
+
+## Sources and licences
+
+- **Jon Roth's Econ 1630 slides (Brown University), developed with Peter Hull**, [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github), MIT License. The "Roth & Hull explanations" in Days 1–5 summarize them in our own words, with attribution.
+- **Abadie, Angrist, Frandsen & Pischke (2026), "Doing Regression Discontinuity Designs," NBER Working Paper 36203**, all rights reserved. Day 4 explains it in our own words and quotes only headline numbers; read the paper for the full tables and figures.
+- **Rakshit, Levis & Keele (2026), JRSS-B**, open access under CC BY.
+- **Peter Hull's teaching materials**: *Applied Econometrics II* (graduate) and *Econ 1630* (undergraduate) slides, Brown University, 2026, and *A Crash Course in Design-Based Econometrics* (May 2025), plus his note on the role of models in reduced-form work. No licence is stated, so they are treated as all rights reserved: their ideas are explained in our own words with citations, and no slides, figures or tables are reproduced. They inform Day 1 (design vs. outcome models), Day 2 (contamination bias, design-based clustering), Day 3 (continuous exposure, DiD vs. lagged outcomes), Day 4 (weights, shift-share and recentered instruments, judge designs), Day 5 (Oaxaca–Blinder, sensitivity, synthetic control) and Day 8 (nonlinear outcomes, demand instruments).
+- Every other source is cited in the References section of the chapter that uses it.
+
+## Licence
+
+© 2026 Hitanshu Pandit. Text and code are released under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). Third-party material keeps its own licence, as listed above.

@@ -1,0 +1,458 @@
+---
+title: "Day 5 — Observational methods and synthetic control"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day05_drill.py`](code/day05_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist: formal results, Amazon-style applications, and interview phrasing. It covers what to do when there is no experiment, no instrument, and no clean rollout: weighting and matching under selection on observables, and synthetic control for a single treated unit. Budget 5–6 hours.
+
+## 1. Selection on observables
+
+When treatment is self-selected but you observe what drives the selection, you can compare like with like. Every estimator here rests on the same two assumptions; they differ only in what they model.
+
+### Theory
+
+**Assumptions.**
+
+1. **Unconfoundedness (conditional ignorability):** (Y(0), Y(1)) ⊥ D | X. Given X, treatment is as good as random.
+2. **Overlap (positivity):** 0 < e(X) < 1, where e(X) = P(D = 1 | X) is the propensity score. Every type of unit has some chance of each treatment status.
+
+Rosenbaum & Rubin (1983) showed that if unconfoundedness holds given X, it also holds given e(X) alone: the propensity score is a balancing score, so one-dimensional adjustment suffices in principle.
+
+**Identification.** Under 1–2:
+
+$$
+\text{ATE} = E\big[\mu_1(X) - \mu_0(X)\big] = E\left[\frac{D\,Y}{e(X)} - \frac{(1-D)\,Y}{1-e(X)}\right]
+$$
+
+where μ\_d(X) = E\[Y | D = d, X\]. The first expression motivates outcome modelling; the second, weighting. For the ATT, weight controls by e(X)/(1 − e(X)) and leave treated units unweighted.
+
+**Four estimator families.**
+
+| Family | Models | Strength | Weakness |
+| --- | --- | --- | --- |
+| Outcome regression | μ₀, μ₁ | Efficient if the model is right | Biased if misspecified; extrapolates silently where overlap is poor |
+| Matching | Distance on X or e(X) | Intuitive; transparent comparisons | Inefficient; bias with many covariates unless corrected |
+| Inverse propensity weighting (IPW) | e(X) | No outcome model needed | High variance when e(X) is near 0 or 1 |
+| Doubly robust (AIPW, TMLE) | Both | Consistent if either model is right; efficient if both are | Still needs overlap |
+
+**Oaxaca–Blinder as an ATT estimator.** Fit the outcome model on controls only and impute each treated unit's untreated outcome: $\hat\tau_{ATT} = \bar Y_{D=1} - (\hat\alpha + \bar X_{D=1}'\hat\beta)$. Kline (2011) shows this is also a reweighting estimator, with implied propensity odds linear in X, so you can plot which controls carry the weight. It is the cross-sectional version of the imputation estimator for staggered DiD (Day 3), which makes "impute Y(0) from untreated units" one idea across designs. Kline & Moretti (2014) use it for the Tennessee Valley Authority, with counties in proposed-but-never-built authorities as controls, a good example of choosing the control group by design.
+
+**What unconfoundedness requires in practice.** You must observe every variable that drives both selection and outcomes. Its plausibility depends on the selection process: an algorithm that targets customers using logged features is the best case (you can observe exactly what the algorithm used), with one caveat: a *deterministic* rule gives no overlap at all (everyone above a score is treated), which makes it a regression discontinuity, not selection on observables. The ideal is an algorithm that randomizes near its decision boundary and logs its assignment probabilities, which is a design (Day 1, Section 4); self-selection based on unobserved motivation is the worst case.
+
+**Design controls vs. validation covariates.** Separate the controls your assignment story requires (for an algorithm, exactly its inputs) from other pre-treatment covariates you hold back. Then test balance: regress each held-out covariate on treatment and the design controls; the coefficients should be zero. Alsan and coauthors' study of court delays builds controls from institutional knowledge (courtroom, charges, day of week) in exactly this way.
+
+### Applied: when this is credible at Amazon
+
+- **Credible:** effects of a recommendation or marketing system that assigned treatment by a logged model score. Unconfoundedness holds by construction given the inputs the model used, if you have them all; overlap may fail where the model is very confident.
+- **Plausible with rich data:** program enrollment where long purchase histories capture most of what predicts both joining and future spending.
+- **Not credible:** effects of choices driven by life events not in the data (a customer joins Prime the month they have a baby). Use a design that doesn’t need unconfoundedness, or bound the result with sensitivity analysis (Section 3).
+
+**How to say it:** “Selection on observables is credible when I know the selection process, for example an algorithm with logged inputs. Then I’d check overlap, use a doubly robust estimator, and report sensitivity to unobserved confounding.”
+
+## 2. Propensity scores: estimation, balance, overlap, matching
+
+The propensity score is a tool for achieving balance, not an end in itself. Judge it by whether the weighted or matched groups look alike, not by how well it predicts treatment.
+
+### Theory
+
+**Estimation.** Logistic regression with flexible terms (interactions, splines), or machine learning (gradient boosting, regularized logit). Goal: balance on X, not predictive accuracy. A model that predicts treatment perfectly signals an overlap problem, not a good model.
+
+**Balance diagnostics.** After weighting or matching, compare covariate means across groups using the **standardized mean difference**, (x̄₁ − x̄₀) / √((s₁² + s₀²)/2). Common target: |SMD| < 0.1 for every covariate, plus variance ratios near 1 and balance on key interactions. Don’t use t-tests for balance: they depend on sample size.
+
+**Overlap problems and fixes.** When e(X) approaches 0 or 1, IPW weights explode and the estimate rests on a handful of units.
+
+| Fix | What it does | Estimand changes to |
+| --- | --- | --- |
+| Trimming (Crump et al., 2009: keep 0.1 ≤ e(X) ≤ 0.9) | Drops units without comparable counterparts | ATE for the overlap population |
+| Weight truncation (cap weights at a percentile) | Reduces variance | Slightly biased ATE |
+| Overlap weights, e(1 − e) (Li, Morgan & Zaslavsky, 2018) | Smoothly downweights extremes | Effect for the population with most overlap |
+| Normalized (Hájek) IPW | Weights sum to 1 within arm | Same ATE, much more stable |
+
+State the changed estimand explicitly: “the effect among customers with a realistic chance of either choice.” Often that is the policy-relevant group anyway.
+
+**Matching.** Nearest-neighbour matching on X (Mahalanobis distance) or on e(X), with or without replacement, often with a caliper (maximum allowed distance).
+
+- With several continuous covariates, nearest-neighbour matching has bias that shrinks slowly; Abadie & Imbens (2011) bias-correction adjusts each match with a regression.
+- Bootstrap standard errors are invalid for nearest-neighbour matching with a fixed number of matches; use Abadie–Imbens analytic standard errors.
+- King & Nielsen (2019) argue that propensity score matching can worsen balance by matching randomly on covariates; matching on covariates directly, or coarsened exact matching, avoids this.
+- Matching estimates the ATT naturally (find controls for each treated unit).
+
+### Applied: a loyalty program with poor overlap
+
+Long-tenure, high-spending customers almost all joined a loyalty program; new, low-spending customers almost never did.
+
+1. Plot the propensity distributions by group: large mass near 1 for members and near 0 for non-members.
+2. Trim to 0.1 ≤ e ≤ 0.9 or use overlap weights; report how many customers and what share of revenue fall outside.
+3. Check SMDs before and after weighting; aim for |SMD| < 0.1 on tenure, past spending, category mix, and Prime status.
+4. Estimate with AIPW (Section 3) within the overlap region.
+5. Communicate: “For customers who might plausibly have gone either way, the program raised spending by $X. For the most loyal customers, the data can’t tell us, because there is no comparable non-member.”
+
+**How to say it:** “I’d judge the propensity model by balance, not prediction. Where overlap is thin, I’d trim or use overlap weights and say plainly that the estimate is for the overlap population.”
+
+## 3. Doubly robust estimation and sensitivity analysis
+
+Doubly robust estimators give you two chances to get the model right and are the modern default. Sensitivity analysis then answers the question every skeptic asks: what if you missed a confounder?
+
+### Theory
+
+**AIPW (augmented inverse propensity weighting).** Combine an outcome model μ̂\_d(X) and a propensity model ê(X):
+
+$$
+\hat\tau_{AIPW} = \frac{1}{n}\sum_i \left[\hat\mu_1(X_i) - \hat\mu_0(X_i) + \frac{D_i\,(Y_i - \hat\mu_1(X_i))}{\hat e(X_i)} - \frac{(1-D_i)\,(Y_i - \hat\mu_0(X_i))}{1 - \hat e(X_i)}\right]
+$$
+
+Read it as: the regression estimate, plus an IPW-weighted correction using the regression’s residuals.
+
+- **Double robustness:** consistent if *either* μ̂ or ê is correctly specified. If the outcome model is right, residuals average to zero; if the propensity model is right, the weighting corrects the outcome model’s bias.
+- **Efficiency:** if both are correct, AIPW reaches the semiparametric efficiency bound (Hahn, 1998).
+- **Rate double robustness:** with machine-learned nuisance functions, the bias is a *product* of the two estimation errors. Each can converge slowly (faster than n^(−1/4)) and the estimator stays √n-consistent and asymptotically normal. This is the foundation of double/debiased ML (Day 7); it requires cross-fitting so each unit’s nuisance predictions come from models not trained on it.
+- **Inference:** the bracketed term is the estimated influence function; its sample standard deviation divided by √n gives the standard error.
+
+**Sensitivity analysis for unobserved confounding.**
+
+| Method | Question it answers | How to report |
+| --- | --- | --- |
+| Rosenbaum bounds (matched designs) | How large can the odds ratio of treatment between two matched units differ (Γ) before the conclusion changes? | “Robust up to Γ = 1.8” |
+| Cinelli & Hazlett (2020) robustness value | What share of residual variance in treatment and outcome must a confounder explain to remove the effect? | Benchmark against the strongest observed covariate |
+| Altonji, Elder & Taber (2005) | If selection on unobservables were as strong as selection on observables, how large would the bias be? | Bias bound; the unknown residual variance is the key input |
+| Oster (2019) δ | How strong must selection on unobservables be, relative to observables, to make the effect zero, given an assumed maximum R² ($R_{max}$)? | δ > 1 suggests robustness, but only for a stated $R_{max}$ (Oster suggests 1.3 times the controlled R²); compute it properly, not with the δ = 1 shortcut |
+| E-value (VanderWeele & Ding) | Minimum risk-ratio association a confounder needs with both treatment and outcome | Common in health; useful for binary outcomes |
+
+Benchmarking is what makes these persuasive: “to overturn the result, a hidden confounder would need to be three times as predictive as two years of past purchase history.”
+
+### Applied: the drill’s loyalty program
+
+In the Section 7 simulation (true ATE = 60), the outcome depends on tenure squared but the outcome model is linear:
+
+| Estimator | Estimate |
+| --- | --- |
+| Naive difference | 320.8 |
+| Misspecified regression | 52.3 |
+| IPW (correct propensity model) | 58.3 |
+| AIPW | 59.8 (SE 4.0) |
+
+The misspecified regression is biased; AIPW is rescued by the correct propensity model, exactly as double robustness predicts.
+
+**How to say it:** “I’d use AIPW with cross-fitted machine-learning nuisance models, so I’m protected if either the outcome or the propensity model is wrong, and then report a Cinelli–Hazlett robustness value benchmarked against past spending.”
+
+## 4. Synthetic control and its extensions
+
+When a single unit (a country, a city, a marketplace) is treated, there is no group to average over. Synthetic control builds a counterfactual as a weighted blend of untreated units that tracks the treated unit before treatment.
+
+### Theory
+
+**Method (Abadie, Diamond & Hainmueller, 2010).** With treated unit 1, donors j = 2, …, J + 1, and pre-period T₀, choose weights w ≥ 0 with Σwⱼ = 1 to minimize the pre-period discrepancy between unit 1 and the weighted donors (on outcomes and predictors). The effect at post-period t is:
+
+$$
+\hat\tau_{1t} = Y_{1t} - \sum_{j=2}^{J+1} w_j^{*} Y_{jt}, \quad t > T_0
+$$
+
+**Why it works.** If outcomes follow a linear factor model, Yⱼₜ(0) = δₜ + λₜ′μⱼ + εⱼₜ, and a weighted donor combination reproduces the treated unit’s pre-period path over a long pre-period, it approximately matches its factor loadings μ₁, so it tracks the treated unit’s counterfactual after treatment. The factor model nests DiD, which assumes a single common factor with equal loadings. Standard synthetic control, however, has no unit intercept: it must match levels, not just trends, which is one reason synthetic DiD adds unit fixed effects. Without the constraints that weights are non-negative and sum to one, a regression of the treated unit on many donors would fit the pre-period perfectly in many ways and overfit; the constraints act as regularization and give sparse, unique weights (Abadie & L'Hour, 2021, add a penalty that favours donors close to the treated unit).
+
+**Why non-negative weights summing to one?** They prevent extrapolation outside the convex hull of donors and keep the counterfactual interpretable (“40% Austria, 35% Netherlands, 25% Belgium”). The cost: if the treated unit is extreme (largest market), no convex combination fits.
+
+**Inference.** With one treated unit, asymptotic standard errors don’t apply. Standard approach: **placebo-in-space** permutation. Re-run the method treating each donor as if treated, compute each unit’s post/pre RMSPE ratio (root mean squared prediction error after vs. before), and rank the actual treated unit. With J donors, the smallest attainable p-value is 1/(J + 1), so 15 donors cannot deliver p < 0.0625. Placebo-in-time (fake treatment dates in the pre-period) adds evidence. Note that the placebo p-value has its nominal meaning only if the treated unit could have been any donor at random; when it was chosen deliberately, treat the ranking as descriptive, or use conformal inference that permutes time periods (Chernozhukov, Wüthrich & Zhu, 2021).
+
+**Requirements and pitfalls.**
+
+- Long pre-period with good fit; poor pre-period fit invalidates the estimate.
+- Donors unaffected by the treatment (no spillovers, for example cross-border shopping).
+- No large idiosyncratic shocks to the treated unit after treatment.
+- Avoid cherry-picking donors or predictors; pre-specify the donor pool.
+
+**Extensions.**
+
+| Method | Idea | When to use |
+| --- | --- | --- |
+| Augmented SC (Ben-Michael, Feller & Rothstein, 2021) | Correct SC’s residual pre-period imbalance with an outcome model | Imperfect pre-period fit |
+| Synthetic DiD (Arkhangelsky et al., 2021) | Combine unit weights (SC) and time weights, plus unit fixed effects | Several treated units; level differences allowed |
+| Generalized SC / matrix completion | Estimate factor model directly, impute Y(0) | Many units and periods; staggered adoption |
+
+### Applied: in the drill
+
+In the Section 7 simulation, the treated country loads like donors 1–3; synthetic control puts most weight on a few donors (top weights 0.26, 0.24, 0.19, 0.16), pre-period RMSPE is 0.67, and the average post-period gap is 3.01 against a true 2.50. The treated unit ranks first of 16 on the RMSPE ratio: permutation p = 1/16 = 0.0625, the smallest possible with 15 donors.
+
+**How to say it:** “With one treated country, I’d build a synthetic control from a pre-specified donor pool, show the pre-period fit, and do placebo-in-space inference, being clear that with 15 donors, p can’t go below 0.06. If fit is imperfect, I’d use augmented synthetic control.”
+
+## 5. End-to-end case: launching a grocery service in one country
+
+**Prompt:** “Amazon launched a same-day grocery delivery service in Spain only, 12 months ago. Did it increase total Amazon spending per active customer in Spain, and was it worth it?”
+
+**1. Estimand.** ATT for Spain, by month since launch, on total spending per active customer (not just grocery spending, since the question is about cannibalization vs. incremental spending). Secondary: new customer acquisition, Prime sign-ups, non-grocery orders.
+
+**2. Two complementary designs.**
+
+| Level | Design | Identifying assumption |
+| --- | --- | --- |
+| Country | Synthetic control: Spain vs. a weighted blend of other EU marketplaces | Donor blend tracks Spain’s counterfactual; no spillovers to donors |
+| Customer (within Spain) | Doubly robust comparison of grocery adopters vs. similar non-adopters, matched on pre-launch purchase history | Unconfoundedness given rich history; overlap |
+
+The country-level design answers the aggregate question; the customer-level design shows the mechanism (who adopted and how their spending changed). If they disagree, that is informative: for example, a customer-level effect larger than the country-level effect suggests adopters were already on rising trajectories (selection) or that adopters’ gains came at the expense of non-adopters.
+
+**3. Country-level details.**
+
+- Donor pool: pre-specified EU marketplaces without a similar launch in the window.
+- Fit on 36 monthly pre-periods of spending per customer plus predictors (category mix, Prime share).
+- Report pre-period RMSPE, the post-period gap path, and placebo-in-space p (with 10 donors, minimum p is 1/11 ≈ 0.09).
+- Threats: Spain-specific shocks (macro, a competitor’s grocery launch); concurrent Amazon changes in Spain. Check a timeline of all country-level changes.
+
+**4. Customer-level details.**
+
+- Treatment: first grocery order within 6 months of launch; outcome: non-grocery and total spending over the following 6 months.
+- Use AIPW with cross-fitted gradient boosting for both models; check balance and overlap; trim extreme propensities.
+- Sensitivity: robustness value benchmarked against 12-month pre-launch spending.
+
+**5. Recommendation.** Combine the country-level incremental spending per customer with margins and the service’s operating costs to compute return on investment; decide on expansion to other countries, noting that the Spain estimate transfers best to countries that resemble Spain’s synthetic donors.
+
+**How to say it (30-second version):** “At the country level I’d use synthetic control from other EU marketplaces with placebo inference; within Spain I’d compare adopters and similar non-adopters with AIPW to understand mechanisms and cannibalization. Agreement between the two strengthens the case; disagreement tells me about selection.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Customers self-selected into a loyalty program. How would you estimate its effect on spending?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Estimand first: ATT to value the program for members; an overlap-population effect if deciding whether to recruit similar customers. Identify by unconfoundedness given rich pre-enrollment history (spending, frequency, categories, tenure, Prime status). Estimate with AIPW using cross-fitted flexible models; check overlap and balance (|SMD| < 0.1). Better still, exploit timing: an event-study DiD around enrollment dates against not-yet-enrolled customers protects against fixed unobserved differences. Report sensitivity to unobserved confounding benchmarked against past spending, and recommend a randomized encouragement for the next cohort.
+:::
+
+**Q2 (medium).** Your propensity scores pile up near 0 and 1. What does that mean and what do you do?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Limited overlap: for many units there is no comparable counterpart, so IPW weights explode and regression extrapolates. Diagnose with propensity histograms by group. Remedies: trim (for example, to 0.1–0.9), use overlap weights e(1 − e), or normalize IPW weights. Each changes the estimand to an overlap population; state that clearly and describe who is excluded. Also check whether the near-perfect prediction comes from a variable that is effectively a post-treatment or a deterministic eligibility rule, which may suggest an RD design instead.
+:::
+
+**Q3 (medium).** Why is a doubly robust estimator “doubly” robust?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+AIPW adds an IPW-weighted residual correction to a regression estimate. If the outcome model is correct, residuals have mean zero, so the correction vanishes whatever the propensity model. If the propensity model is correct, the weighted residuals exactly correct the outcome model’s bias. Either suffices for consistency. With ML nuisance models, the bias is the product of the two errors, so each can converge slowly, provided you cross-fit.
+:::
+
+**Q4 (high).** A service launched in one country. Build a counterfactual and explain how you get a p-value.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Synthetic control: weights on pre-specified donor countries (non-negative, summing to one) chosen to match pre-period outcomes and predictors. Effect = treated minus synthetic after launch. Inference by placebo-in-space: apply the method to each donor, compute post/pre RMSPE ratios, and rank the treated country; p = rank / (J + 1), so with 12 donors the minimum p is about 0.077. Add placebo-in-time checks. Require good pre-period fit; if fit is imperfect, use augmented synthetic control. Watch for spillovers into donor countries (cross-border shopping) and concurrent country-specific shocks.
+:::
+
+**Q5 (high).** How would you convince a skeptical VP that unobserved confounding doesn’t overturn your result?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Make it concrete: “A hidden factor would need to explain 25% of the remaining variation in both who joined and how much they spend, about three times as much as 2 years of past purchase history, our strongest observed predictor.” That is a Cinelli–Hazlett robustness value with benchmarking. Complement it with a negative-control outcome the program can’t affect (spending in the month *before* joining), showing no “effect,” and with a design-based check such as event-study timing. Acknowledge what would change the conclusion rather than claiming certainty.
+:::
+
+## 7. Coding drill: AIPW and synthetic control
+
+This 45-minute drill shows double robustness in action and builds a synthetic control with permutation inference from scratch. Python with numpy, scipy, and scikit-learn.
+
+```{.python}
+import numpy as np
+from scipy.optimize import minimize
+from sklearn.linear_model import LogisticRegression, LinearRegression
+
+rng = np.random.default_rng(11)
+
+# ===== Part A: IPW and AIPW for a loyalty program =====
+n = 50_000
+tenure = rng.exponential(3, n)                    # years as customer
+past = rng.normal(400, 120, n) + 30 * tenure      # past annual spend
+X = np.column_stack([tenure, past / 100])
+logit = -2.5 + 0.25 * tenure + 0.3 * (past / 100)
+d = rng.binomial(1, 1 / (1 + np.exp(-logit)))
+tau = 60
+# outcome is nonlinear in tenure
+y = 100 + 0.8 * past + 15 * tenure + 6 * tenure**2 + tau * d + rng.normal(0, 80, n)
+
+naive = y[d == 1].mean() - y[d == 0].mean()
+
+ps = LogisticRegression(C=1e6, max_iter=1000).fit(X, d).predict_proba(X)[:, 1]
+ps = np.clip(ps, 0.01, 0.99)
+ipw = np.mean(d * y / ps) - np.mean((1 - d) * y / (1 - ps))
+
+# misspecified outcome model: linear, misses tenure^2
+m1 = LinearRegression().fit(X[d == 1], y[d == 1]).predict(X)
+m0 = LinearRegression().fit(X[d == 0], y[d == 0]).predict(X)
+reg = np.mean(m1 - m0)
+scores = (m1 - m0) + d * (y - m1) / ps - (1 - d) * (y - m0) / (1 - ps)
+aipw, aipw_se = scores.mean(), scores.std(ddof=1) / np.sqrt(n)
+
+print(f"Naive {naive:.1f} | Regression {reg:.1f} | IPW {ipw:.1f} | "
+      f"AIPW {aipw:.1f} (SE {aipw_se:.1f})")
+
+# ===== Part B: synthetic control for a single-country launch =====
+T0, T, J = 30, 42, 15                             # 30 pre months, 12 post, 15 donors
+f = np.cumsum(rng.normal(0.5, 1, T))              # common factor
+loads = rng.uniform(0.5, 1.5, J + 1)
+Y = 50 + np.outer(f, loads) + rng.normal(0, 0.8, (T, J + 1))
+Y[:, 0] = 50 + f * loads[1:4].mean() + rng.normal(0, 0.8, T)  # treated resembles donors 1-3
+effect = np.r_[np.zeros(T0), np.linspace(1, 4, T - T0)]
+Y[:, 0] += effect
+
+def synth(treated, donors):
+    k = donors.shape[1]
+    obj = lambda w: np.sum((treated[:T0] - donors[:T0] @ w) ** 2)
+    cons = ({"type": "eq", "fun": lambda w: w.sum() - 1},)
+    return minimize(obj, np.ones(k) / k, bounds=[(0, 1)] * k,
+                    constraints=cons, method="SLSQP").x
+
+w = synth(Y[:, 0], Y[:, 1:])
+gap = Y[:, 0] - Y[:, 1:] @ w
+pre = np.sqrt(np.mean(gap[:T0] ** 2)); post = np.sqrt(np.mean(gap[T0:] ** 2))
+print(f"Top weights {np.round(np.sort(w)[::-1][:4], 2)}; "
+      f"avg post gap {gap[T0:].mean():.2f} (true {effect[T0:].mean():.2f}); pre RMSPE {pre:.2f}")
+
+# placebo-in-space permutation test
+ratios = [post / pre]
+for j in range(1, J + 1):
+    others = [k for k in range(1, J + 1) if k != j]
+    g = Y[:, j] - Y[:, others] @ synth(Y[:, j], Y[:, others])
+    ratios.append(np.sqrt(np.mean(g[T0:] ** 2)) / np.sqrt(np.mean(g[:T0] ** 2)))
+rank = (np.array(ratios) >= ratios[0]).sum()
+print(f"Rank {rank} of {J + 1}; permutation p = {rank / (J + 1):.3f}")
+```
+
+**Results from a test run (seed 11)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| Naive difference | 320.8 | Massive selection bias (truth 60) |
+| Misspecified regression | 52.3 | Biased by the missing tenure² term |
+| IPW | 58.3 | Correct propensity model saves it, but noisier |
+| AIPW | 59.8 (SE 4.0) | Double robustness: the correct propensity model rescues the wrong outcome model |
+| Synthetic control, top donor weights | 0.26, 0.24, 0.19, 0.16 | Sparse, interpretable blend |
+| Average post-period gap | 3.01 (truth 2.50) | Close, with good pre-period fit (RMSPE 0.67) |
+| Permutation p | 1/16 = 0.0625 | Smallest possible with 15 donors |
+
+**Extensions**
+
+1. Break the propensity model too (drop `past` from `X` in the logistic regression only) and watch AIPW lose its protection.
+2. Replace both models with gradient boosting and implement 2-fold cross-fitting.
+3. Compute standardized mean differences before and after IPW weighting.
+4. Make the treated country an outlier (multiply its loading by 2) and see synthetic control’s pre-period fit fail.
+
+## 8. Self-check quiz
+
+Ready for Day 6 if you can answer 8 of these 10 without looking back.
+
+- ☐ State unconfoundedness and overlap, and say which one you can check in the data.
+- ☐ Why is the propensity score a “balancing score”?
+- ☐ How do you judge a propensity model, and why not by AUC?
+- ☐ What does trimming to 0.1–0.9 do to the estimand?
+- ☐ Write the AIPW estimator and explain each term.
+- ☐ Why does AIPW with ML nuisance models need cross-fitting?
+- ☐ What does a Rosenbaum Γ of 1.5 mean?
+- ☐ Why does synthetic control restrict weights to be non-negative and sum to one?
+- ☐ What is the smallest permutation p-value with 9 donors?
+- ☐ Name two situations where synthetic control fails.
+
+::: {.callout-tip collapse="true" title="Answers to the trickier items"}
+Overlap is checkable (propensity distributions); unconfoundedness is not. Γ = 1.5: the conclusion survives if two matched units’ odds of treatment differ by up to 1.5 times because of an unobserved factor. Smallest p with 9 donors: 1/10 = 0.10. Synthetic control fails when the treated unit is outside the donors’ convex hull (no good pre-period fit) or when donors are affected by the treatment (spillovers).
+:::
+
+## Recent papers for your notes
+
+Recent methodology on panel data, synthetic control, and observational designs. Summaries are in my own words from abstracts and published descriptions.
+
+### 1. Arkhangelsky & Imbens (2024), “Causal Models for Longitudinal and Panel Data: A Survey”
+
+- **Source:** *The Econometrics Journal* 27(3): C1–C61. Free version: [arXiv:2311.15458](https://arxiv.org/pdf/2311.15458)
+- **What it is:** a survey of the causal panel-data literature for binary interventions, linking DiD/TWFE, factor models (interactive fixed effects), synthetic control, synthetic DiD, and matrix completion, and organizing the literature by data type and assignment structure.
+- **Why it matters:** shows how synthetic control and DiD are special cases of a broader family, so you can explain when each fits.
+- **Note prompts:** What are the four main threads the survey identifies? When does synthetic control beat DiD, and vice versa? What role do factor models play?
+
+### 2. Chernozhukov, Wüthrich & Zhu (2026), “Debiasing and t-Tests for Synthetic Control Inference on Average Causal Effects”
+
+- **Source:** *Journal of Political Economy* 134(9): 2740–2777.
+- **What it is:** a debiased synthetic control estimator that supports simple t-test-based confidence intervals for average effects, as an alternative to permutation p-values limited by the number of donors.
+- **Why it matters:** fixes the “minimum p = 1/(J + 1)” limitation from Section 4 of this lesson, which is useful when an Amazon launch has few comparison markets.
+- **Note prompts:** How does the debiasing work? What does it assume about the pre- and post-period lengths? Compare with placebo-in-space inference.
+
+### 3. Bottmer, Imbens, Spiess & Warnick (2024), “A Design-Based Perspective on Synthetic Control Methods”
+
+- **Source:** *Journal of Business & Economic Statistics* 42(2): 762–773.
+- **What it is:** analyzes synthetic control assuming the treated unit was chosen at random, and studies bias and variance under that design view.
+- **Why it matters:** clarifies when synthetic control is unbiased, and how to think about inference when you, not nature, picked the treated market.
+- **Note prompts:** What changes when the treated unit is randomly chosen? What modification do they propose?
+
+### 4. Athey, Imbens, Qu & Viviano (2025), “Triply Robust Panel Estimators”
+
+- **Source:** [arXiv:2508.21536](https://arxiv.org/abs/2508.21536)
+- **What it is:** a panel estimator designed to remain valid under several different modelling assumptions at once (extending the doubly robust idea from Section 3 of this lesson to panel settings).
+- **Note prompts:** Which three models provide the robustness? How does it relate to synthetic DiD?
+
+### 5. Athey, Imbens and coauthors (2025), “Estimating Variances for Causal Panel Data Estimators”
+
+- **Source:** [arXiv:2510.11841](https://arxiv.org/pdf/2510.11841)
+- **What it is:** compares ways of estimating standard errors for modern panel estimators (DiD, synthetic control, and related methods).
+- **Why it matters:** inference is where panel analyses most often go wrong.
+- **Note prompts:** Which variance estimators do they compare? Which do they recommend, and when?
+
+## Roth & Hull explanations
+
+**Source:** Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull: [Ch. 5, Multivariate Regression](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter5/Chapter5_v1_handout.pdf). MIT License; summarized in my own words.
+
+### 1. The best worked example of selection on observables: Dale & Krueger
+
+**Question:** does attending a more selective college (higher average SAT) raise earnings? Data: the College and Beyond survey (students at 30 colleges, high-school class of 1978), with 1996 earnings, SAT, class rank, family income, and the colleges each student applied to and was admitted by.
+
+**Step 1, naive controls.** Regress log earnings on the college’s average SAT, controlling for the student’s own SAT and demographics: about 0.076 log points (roughly 8%) higher earnings per 100 SAT points. But the colleges a student gets into may reflect unobservables (a better application essay) that also raise earnings.
+
+**Step 2, control for the choice set.** Add fixed effects for the exact set of colleges a student applied to and was admitted by. The coefficient then compares students **admitted to the same schools** who attended different ones. In practice, too few students share an exact set, so colleges are grouped into SAT bins (nearest 25 points) and students are matched on admission patterns across bins. The result: with these controls the coefficient falls to about −0.016 and is not significant. That is the whole point of the example: once you compare students with the same choice set, the apparent return to selectivity disappears. The omitted-variable-bias formula holds exactly in the sample, so the arithmetic is checkable: in Angrist & Pischke's private-school version, adding own SAT moves the coefficient from 0.135 to 0.095, and once applicant-group dummies are included, dropping SAT barely matters (0.003 vs. 0.007), because the design controls have made the omitted variable nearly uncorrelated with treatment.
+
+**Step 3, ask what’s left.** Even among students admitted to the same schools, *which one they attend* may reflect unobservables: career ambitions, or picking a lower-ranked school for a strong program in their field. And because all the colleges are selective, the result compares selective with very selective schools, not the general population of colleges.
+
+This three-step logic (naive controls, design-motivated controls, then an honest list of remaining threats) is exactly how to present any selection-on-observables analysis in an interview.
+
+### 2. Heterogeneity through interactions
+
+Dale & Krueger add an interaction between college selectivity and log family income. The effect for a family earning $100,000 is the main coefficient plus the interaction coefficient times log(100,000). In their estimates, the return to a more selective college is positive for students from poorer families but negative for richer ones; the slides suggest networking may matter more for students with fewer family connections, though the reason isn’t settled. Report such effects as a linear combination of coefficients with its own standard error (Stata’s `lincom`).
+
+### 3. Two newer studies that sharpen the answer
+
+| Study | Design | Finding (as summarized in the slides) |
+| --- | --- | --- |
+| Mountjoy & Hickman (2021) | All Texas public high-school graduates 1999–2008; large enough to control for the *exact* set of colleges applied to and admitted by, and to estimate effects per university | Only 55% enroll at the most selective school that admitted them, which gives the comparison its variation |
+| Chetty, Deming & Friedman (2025) | Ivy-Plus admissions data linked to tax records; compares waitlisted students admitted vs. not | Little effect on *average* earnings, but large effects on reaching the top 1%, elite firms, and elite graduate schools |
+
+The second study shows a useful move: find a group where admission is close to random (waitlist outcomes at one school don’t predict outcomes at others), which turns selection on observables into a near-experiment. And look beyond the mean: effects can show up only in the tails.
+
+### 4. Choosing controls without overfitting
+
+The slides’ practical advice: start with a simple specification built on the variables you believe matter, then check whether conclusions survive adding or removing variables and higher-order terms. Confidence grows when results are insensitive to such changes; cross-validation formalizes model choice for prediction, and Days 6–7 cover its causal versions (double selection, DML).
+
+### Amazon translation
+
+The Dale & Krueger idea, controlling for the **choice set**, transfers directly: to estimate the effect of choosing a product, delivery option or seller, compare customers who were **shown the same options** (same search results, same offers) but chose differently. Conditioning on the choice set removes the confounding from who gets which options; what remains is why they chose differently, which you then argue about explicitly.
+
+## References
+- Abadie, A., & L'Hour, J. (2021). A penalized synthetic control estimator for disaggregated data. *Journal of the American Statistical Association*, 116(536), 1817–1834.
+- Altonji, J. G., Elder, T. E., & Taber, C. R. (2005). Selection on observed and unobserved variables: Assessing the effectiveness of Catholic schools. *Journal of Political Economy*, 113(1), 151–184.
+- Angrist, J. D., & Pischke, J.-S. (2015). *Mastering 'Metrics*. Princeton University Press, Chapter 2.
+- Chernozhukov, V., Wüthrich, K., & Zhu, Y. (2021). An exact and robust conformal inference method for counterfactual and synthetic controls. *Journal of the American Statistical Association*, 116(536), 1849–1864.
+- Hull, P. *Applied Econometrics II* slides, Chapters 2–3 (Brown University, 2026), and *Econ 1630* slides (2026). Summarized in our own words.
+- Kline, P. (2011). Oaxaca–Blinder as a reweighting estimator. *American Economic Review: Papers & Proceedings*, 101(3), 532–537.
+- Kline, P., & Moretti, E. (2014). Local economic development, agglomeration economies, and the big push: 100 years of evidence from the Tennessee Valley Authority. *Quarterly Journal of Economics*, 129(1), 275–331.
+
+- Abadie, A., Diamond, A., & Hainmueller, J. (2010). Synthetic control methods for comparative case studies: Estimating the effect of California's tobacco control program. *Journal of the American Statistical Association*, 105(490), 493–505.
+- Abadie, A., & Imbens, G. W. (2011). Bias-corrected matching estimators for average treatment effects. *Journal of Business & Economic Statistics*, 29(1), 1–11.
+- Arkhangelsky, D., Athey, S., Hirshberg, D. A., Imbens, G. W., & Wager, S. (2021). Synthetic difference-in-differences. *American Economic Review*, 111(12), 4088–4118.
+- Arkhangelsky, D., & Imbens, G. (2024). Causal models for longitudinal and panel data: A survey. *Econometrics Journal*, 27(3), C1–C61.
+- Athey, S., Imbens, G., Qu, Z., & Viviano, D. (2025). Triply robust panel estimators. arXiv:2508.21536.
+- Athey, S., Imbens, G., and coauthors (2025). Estimating variances for causal panel data estimators. arXiv:2510.11841.
+- Ben-Michael, E., Feller, A., & Rothstein, J. (2021). The augmented synthetic control method. *Journal of the American Statistical Association*, 116(536), 1789–1803.
+- Bottmer, L., Imbens, G. W., Spiess, J., & Warnick, M. (2024). A design-based perspective on synthetic control methods. *Journal of Business & Economic Statistics*, 42(2), 762–773.
+- Chernozhukov, V., Wüthrich, K., & Zhu, Y. (2026). Debiasing and t-tests for synthetic control inference on average causal effects. *Journal of Political Economy*, 134(9), 2740–2777.
+- Chetty, R., Deming, D. J., & Friedman, J. N. (2025). Diversifying society's leaders? The determinants and causal effects of admission to highly selective private colleges. Working paper.
+- Cinelli, C., & Hazlett, C. (2020). Making sense of sensitivity: Extending omitted variable bias. *Journal of the Royal Statistical Society: Series B*, 82(1), 39–67.
+- Crump, R. K., Hotz, V. J., Imbens, G. W., & Mitnik, O. A. (2009). Dealing with limited overlap in estimation of average treatment effects. *Biometrika*, 96(1), 187–199.
+- Dale, S. B., & Krueger, A. B. (2002). Estimating the payoff to attending a more selective college: An application of selection on observables and unobservables. *Quarterly Journal of Economics*, 117(4), 1491–1527.
+- Hahn, J. (1998). On the role of the propensity score in efficient semiparametric estimation of average treatment effects. *Econometrica*, 66(2), 315–331.
+- King, G., & Nielsen, R. (2019). Why propensity scores should not be used for matching. *Political Analysis*, 27(4), 435–454.
+- Li, F., Morgan, K. L., & Zaslavsky, A. M. (2018). Balancing covariates via propensity score weighting. *Journal of the American Statistical Association*, 113(521), 390–400.
+- Mountjoy, J., & Hickman, B. R. (2021). The returns to college(s): Relative value-added and match effects in higher education. NBER Working Paper 29276.
+- Oster, E. (2019). Unobservable selection and coefficient stability: Theory and evidence. *Journal of Business & Economic Statistics*, 37(2), 187–204.
+- Rosenbaum, P. R., & Rubin, D. B. (1983). The central role of the propensity score in observational studies for causal effects. *Biometrika*, 70(1), 41–55.
+- VanderWeele, T. J., & Ding, P. (2017). Sensitivity analysis in observational research: Introducing the E-value. *Annals of Internal Medicine*, 167(4), 268–274.
+- Roth, J., with Hull, P. *Econ 1630* lecture slides, Chapter 5, Brown University. [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github) (MIT License).

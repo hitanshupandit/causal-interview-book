@@ -1,0 +1,1271 @@
+---
+title: "Day 4 — Instrumental variables and regression discontinuity"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill scripts: [`code/day04_drill.py`](code/day04_drill.py), [`code/day04_paper2_drill.py`](code/day04_paper2_drill.py), [`code/day04_recentering_drill.py`](code/day04_recentering_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist: formal results, Amazon-style applications, and interview phrasing. IV and RD are the main tools when treatment is chosen by people (customers, sellers) but some outside force or rule shifts it. Budget 5–6 hours.
+
+## 1. IV theory: assumptions, LATE, and compliers
+
+An instrument shifts treatment for reasons unrelated to the outcome. With heterogeneous effects, IV identifies the effect only for the people the instrument moves, so knowing *who* they are is as important as the estimate.
+
+### Theory
+
+Let Z be a binary instrument, D(z) potential treatment, and Y(d, z) potential outcomes. The **Imbens–Angrist (1994) assumptions**:
+
+1. **Independence:** (Y(d, z), D(z)) ⊥ Z. Z is as good as randomly assigned.
+2. **Exclusion:** Y(d, z) = Y(d). Z affects Y only through D.
+3. **Relevance:** E\[D(1) − D(0)\] ≠ 0.
+4. **Monotonicity:** D(1) ≥ D(0) for everyone (no defiers).
+
+These partition the population into four types:
+
+| Type | D(0) | D(1) | Role |
+| --- | --- | --- | --- |
+| Always-takers | 1 | 1 | Treated regardless; not moved by Z |
+| Never-takers | 0 | 0 | Untreated regardless |
+| Compliers | 0 | 1 | Treated only if Z = 1; the identified group |
+| Defiers | 1 | 0 | Ruled out by monotonicity |
+
+**LATE theorem.** Under 1–4, the Wald estimator equals the average effect for compliers:
+
+$$
+\frac{E[Y|Z{=}1] - E[Y|Z{=}0]}{E[D|Z{=}1] - E[D|Z{=}0]} = E[Y(1) - Y(0) \mid \text{complier}]
+$$
+
+The numerator is the intent-to-treat (ITT) effect; the denominator is the first stage (the complier share). With a multivalued instrument or covariates, 2SLS gives a weighted average of complier effects, but the weights are guaranteed non-negative only under conditions worth stating: monotonicity, and controls that capture how the instrument's distribution varies with covariates (saturated strata, or a correctly specified $E[Z \mid W]$). With covariates, $\beta^{2SLS} = E[\omega(W)\,\beta^{IV}(W)]$ with $\omega(w) \propto \operatorname{Var}(Z \mid W = w)\,\pi(w)$, convex when every first stage $\pi(w)$ has the same sign (Angrist, 1998). With ordinary linear controls, several instruments that violate nested monotonicity, or several treatments, some weights can be negative (Blandhol, Bonney, Mogstad & Torgovitsky, 2022; Mogstad, Torgovitsky & Walters, 2021).
+
+**Who are the compliers?** You can’t identify individuals, but you can describe them: the complier share is the first stage, and complier means of any covariate X are identified (for example, E\[X | complier\] via κ-weighting, or by computing the first stage within covariate groups). Reporting this is what makes a LATE useful for decisions.
+
+A neat trick gives complier *outcome* distributions too. Run 2SLS with $Y \cdot D$ as the outcome and $D$ as the treatment, instrumented by $Z$: the coefficient is $E[Y(1) \mid \text{complier}]$. With $Y(1-D)$ as the outcome and $1-D$ as the treatment you get $E[Y(0) \mid \text{complier}]$, and replacing $Y$ by $\mathbf 1[Y \le y]$ traces out the whole complier distribution (Abadie, 2003). *Amazon:* after an encouragement test, show the spending distribution of compliers with and without the feature, which tells you whether the nudge recruits heavy or light shoppers.
+
+**When is LATE close to the ATE?** When most units are compliers, when effects are roughly constant, or when effects are unrelated to the reasons people take up treatment. Say which one you are relying on before extrapolating.
+
+**Special cases.** With one-sided non-compliance (no one gets treatment without Z = 1, as in a randomized offer), there are no always-takers and LATE = ATT. A randomized encouragement thus estimates the effect for those who took up the offer.
+
+**Inference.** 2SLS standard errors must use residuals computed with actual D, not the first-stage fitted values. Running the second stage by hand with OLS gives wrong standard errors (the drill demonstrates this).
+
+### Applied: what the estimate means for a decision
+
+A randomized email offers 30-day Prime trials to 10% of non-members. Take-up is 12% among offered and 0% among others (trials only through the email).
+
+- ITT on annual spending: +$18 per offered customer.
+- First stage: 0.12.
+- LATE = 18 / 0.12 = **$150** per trial taker. One-sided compliance, so this is the ATT for trial takers.
+- Decision relevance: it values *this type of campaign*. Customers who need a stronger incentive to try Prime are different compliers, so their effect may differ.
+
+**How to say it:** “IV gives the effect for compliers, people whose treatment the instrument moves. Before using the number, I’d describe who they are and ask whether they’re the population the decision is about.”
+
+## 2. IV in practice: weak instruments, exclusion, and common designs
+
+Most IV failures come from two places: an instrument too weak to give reliable inference, or an exclusion restriction that doesn’t survive scrutiny. Interviewers will probe both.
+
+### Theory
+
+**Weak instruments.** With one instrument (the just-identified case) a weak first stage pulls the 2SLS median toward OLS and can make t-tests over-reject, but in practice the distortion is modest unless endogeneity is extreme, because the standard errors grow with the bias (Angrist & Kolesár, 2024). With *many* instruments the problem is much worse: 2SLS is pulled toward OLS while its standard errors shrink, so you get false precision. Diagnostics and remedies:
+
+- **First-stage F.** The old rule of thumb, F > 10 (Staiger–Stock; Stock–Yogo), limits relative bias of 2SLS. For valid 5% t-tests with one instrument, Lee, McCrary, Moreira & Porter (2022) show the threshold is about **F > 104.7**, or a larger critical value (the “tF” adjustment) for smaller F.
+- **Robust F.** With heteroskedasticity or clustering, use the robust (effective, Montiel Olea–Pflueger) F, not the conventional one.
+- **Anderson–Rubin confidence sets** are valid regardless of instrument strength (just-identified case); report them when F is modest.
+- **Many weak instruments** make things worse: using hundreds of dummies as instruments overfits the first stage and pushes 2SLS toward OLS. Use LIML, jackknife IV, or regularized first stages.
+
+**Exclusion restriction.** Untestable in the just-identified case. Make the case with institutional knowledge and indirect evidence: placebo outcomes that Z should not affect, the reduced form in subgroups where the first stage is zero (it should be zero too), and balance of pre-treatment covariates across Z. Overidentification tests (Sargan–Hansen) only check whether instruments agree, and with heterogeneous effects, valid instruments can disagree because they have different compliers.
+
+**Monotonicity.** Plausible for most nudges (an offer can’t make someone less likely to take a product), but questionable for instruments that push people in different directions, such as a price change that makes some customers buy more units and others switch away.
+
+**Common designs economists use:**
+
+**Several instruments: look before you pool.** With one treatment and several instruments, 2SLS is a weighted average of the just-identified IV estimates $\hat\rho_\ell/\hat\pi_\ell$ from each instrument (reduced form over first stage), with weights that sum to one. Plot each instrument's reduced-form coefficient against its first-stage coefficient: under validity and constant effects, the points lie on one line through the origin whose slope is the 2SLS estimate (a "visual IV"; Angrist & Hull, 2023). The overidentification test asks whether the points are on the line. A rejection means either an exclusion failure or different complier groups with different effects, and the test can't tell which; a non-rejection usually reflects low power. *Amazon:* several randomized nudges for the same program (email, banner, default) each give a point; plot them before pooling, and a nudge far from the line probably has a direct effect.
+
+**Measurement error is also an IV problem.** If the regressor is measured with classical error, $X = X^* + u$, OLS is attenuated by the reliability ratio $\lambda = \operatorname{Var}(X^*)/\operatorname{Var}(X)$. A second measurement with independent error is a valid instrument and recovers $\beta$ (Ashenfelter & Krueger, 1994, used each twin's report of the other's schooling). *Amazon:* when the regressor is a model score (predicted lifetime value, an ML quality label), its effect is understated; instrument it with an independently trained score or a later measurement.
+
+| Design | Instrument | Typical worry |
+| --- | --- | --- |
+| Encouragement / randomized offer | Random assignment of an offer, email, or default | Offer itself may affect outcomes (exclusion) |
+| Cost shifters | Input costs, exchange rates, tariffs | Cost shocks correlated with demand (for example, seasonal) |
+| Hausman instruments | Prices of the same product in other markets | Common demand shocks across markets |
+| Examiner / judge designs | Random assignment to reviewers with different leniency | Reviewers affect outcomes through more than one channel; monotonicity |
+| Shift-share (Bartik) | Industry shares × national shocks | Exogeneity of shares or of shocks (see "Formula instruments" below) |
+
+### Applied: a reviewer-leniency design
+
+Seller account appeals are randomly assigned to reviewers, who differ in reinstatement rates. You want the effect of reinstatement on a seller’s future sales.
+
+- Instrument: the assigned reviewer's leniency, computed leaving out the seller's own case to avoid mechanical correlation. If assignment is random only within pools (date, appeal type), the leave-out should be done *after* partialling out the pool fixed effects, as in the UJIVE estimator (Kolesár, 2013); leaving out first and residualizing later still leaves many-instrument bias. Don't cluster by reviewer just because the instrument varies by reviewer; cluster only if appeals were assigned in batches.
+- Independence: check random assignment by testing whether seller characteristics predict reviewer leniency.
+- Exclusion: reviewers might also differ in feedback quality given to sellers, which could affect future sales directly. Comparing outcomes of never-reinstated sellers across lenient and strict reviewers is tempting but conditions on treatment: under monotonicity, the never-reinstated under a lenient reviewer are pure never-takers, while under a strict reviewer they also include compliers, so a gap can be selection. Better: measure the channel (feedback content, review speed) and check whether leniency moves it, or treat it as a second treatment.
+- Monotonicity: a lenient reviewer should reinstate every seller a strict one would. A positive first stage within subgroups is necessary but not sufficient. A weaker "average monotonicity" (leniency rankings agree on average across sellers) is enough for a positively weighted LATE (Frandsen, Lefgren & Leslie, 2023), and testable implications include sensible complier characteristics in every subgroup.
+- Interpretation: effect for marginal sellers whose reinstatement depends on who reviews them, exactly the cases a policy change in review standards would affect.
+
+**How to say it:** “I’d check instrument strength with a robust F and report Anderson–Rubin intervals if it’s modest. For exclusion, I’d look for placebo outcomes and zero reduced form where the first stage is zero, since overidentification tests can’t establish validity.”
+
+## 3. Applied IV: price elasticity and encouragement designs
+
+These two applications cover most IV questions an Amazon economist meets: demand estimation with endogenous prices, and experiments where people choose whether to take up what’s offered.
+
+### Price elasticity with endogenous prices
+
+**The problem.** In log Q = α + ε log P + u, prices respond to demand shocks u (dynamic pricing, promotions timed to peaks, competitor reactions). Cov(log P, u) > 0, so OLS biases ε toward zero: in the drill, OLS gives −0.71 when the truth is −2.0.
+
+**Instrument candidates and their exclusion stories:**
+
+| Instrument | Why relevant | Why plausibly excluded | Main threat |
+| --- | --- | --- | --- |
+| Supplier cost or wholesale price changes | Costs pass through to retail price | Customers don’t see costs | Cost and demand shocks share seasonality; control for date effects |
+| Exchange-rate moves for imported goods | Shift landed cost | Unrelated to local demand at short horizons | Macro shocks move both |
+| Randomized price tests | Directly shift price | Randomization | Narrow price range; short-run vs. long-run elasticity |
+| Algorithmic pricing rule discontinuities | Rule changes prices at known thresholds | Rule mechanics, not demand | Rule thresholds may be set where demand changes |
+
+**Interpretation details that matter:**
+
+- **Own vs. cross elasticity.** A price cut takes sales from substitutes, including Amazon’s own (cannibalization). For pricing decisions, the relevant quantity is often category-level or profit-level response, not single-product units.
+- **Short-run vs. long-run.** Temporary price cuts cause stockpiling and intertemporal substitution, so short-run elasticities overstate long-run responses. Check for post-promotion dips.
+- **LATE flavour.** The estimate is for the price changes the instrument induces; cost shocks may cause small price moves, so extrapolating to large changes assumes constant elasticity.
+
+**What an IV elasticity averages over.** Price is not binary, so the IV estimate is an *average causal response*: a weighted average of the effects of moving from one price level to the next, with weight on each level proportional to how much the instrument shifts the probability of being above it, $\Pr(D(1) \ge d > D(0)) = F_{D \mid Z=0}(d-1) - F_{D \mid Z=1}(d-1)$ (Angrist & Imbens, 1995; Angrist, Graddy & Imbens, 2000, for continuous price in the Fulton fish market). *Amazon:* a supplier-cost instrument identifies the elasticity over the price range the cost shock actually moves; plot the difference in first-stage price distributions to show which range that is.
+
+### Encouragement designs
+
+When you can’t force treatment (you can’t make sellers adopt a tool or customers use a feature), randomize *encouragement*: an email, a banner, a default setting, a discount.
+
+- **ITT** answers “what happens if we run this campaign?”: often the decision-relevant number.
+- **LATE** answers “what does the feature do for people who adopt because of the campaign?”: relevant for valuing the feature itself.
+- **Exclusion risk:** the encouragement can matter on its own. A banner promoting a seller tool may raise awareness of other tools too; a discount affects spending directly. Design encouragement to be as “pure” as possible (information, not money), or treat the bundled effect as the estimand.
+- **Power:** IV variance scales roughly with 1 / (first stage)². With 5% take-up difference, you need about 400 times the sample needed for the same effect with full compliance. Encouragement designs need large samples or strong nudges.
+
+**How to say it:** “For elasticities, OLS is biased toward zero because prices chase demand. I’d instrument with cost shocks, control for seasonality, and check for stockpiling so I don’t confuse short-run substitution with long-run demand. In encouragement designs, I’d report the ITT for the campaign decision and the LATE for the feature, and size the test for the first stage.”
+
+## 3b. Formula instruments: shift-share and recentering
+
+Many Amazon-scale "natural experiments" are built from a formula: a region's exposure to new fulfillment centers computed from distances, a seller's exposure to tariffs computed from its sourcing mix, a customer's eligibility computed from rules that differ across marketplaces. The shocks may be as good as random, but exposure to them is not, and that is the whole problem.
+
+### Theory
+
+**Shift-share instruments.** $z_\ell = \sum_n s_{\ell n} g_n$ combines shares $s_{\ell n}$ (region $\ell$'s exposure to industry or category $n$) with shocks $g_n$. There are two different designs behind the same formula:
+
+| | Exogenous shocks (Borusyak, Hull & Jaravel, 2022) | Exogenous shares (Goldsmith-Pinkham, Sorkin & Swift, 2020) |
+| --- | --- | --- |
+| Identifying assumption | Shocks are as good as random given shock-level controls: $E[g_n \mid \bar\varepsilon, s] = \mu$ | Each share is uncorrelated with the error: parallel trends by share |
+| Needs | Many shocks with no single dominant one (effective sample size ≈ 1/HHI of the average shares) | Shares fixed before the period; no unobserved shocks transmitted through the same shares |
+| Diagnostics | Shock-level balance tests and first stage | Rotemberg weights (which shares drive the estimate) and pre-trends for the high-weight shares |
+| Controls | The sum of shares $S_\ell = \sum_n s_{\ell n}$ (times period in panels) when shares don't sum to one | Whatever the shares-based parallel trends needs |
+| Standard errors | Exposure-robust: cluster at the shock level, or run the equivalent shock-level regression (Adão, Kolesár & Morales, 2019) | Conventional, by region |
+
+Under the shocks view, the shift-share regression is numerically a shock-level IV regression weighted by average exposure, so the real sample size is the number of shocks, not regions. Autor, Dorn & Hanson (2013), the "China shock", is the standard example.
+
+**Recentering any formula instrument (Borusyak & Hull, 2023).** Suppose $z_i = f_i(g, w)$, where the shocks $g$ are as good as random with a known (or simulable) distribution, and $f_i$ is a known formula. The bias comes from *expected* exposure,
+
+$$
+\mu_i = E[f_i(g, w) \mid w] \approx \frac{1}{L}\sum_{\ell=1}^{L} f_i(g^{(\ell)}, w),
+$$
+
+computed by redrawing the shocks from their assignment process. Units with high $\mu_i$ get high exposure under any draw, and if they also differ in outcomes the naive regression is confounded. Controlling for $\mu_i$ (or instrumenting with $z_i - \mu_i$ and controlling for $\mu_i$) removes the bias, and the same counterfactual draws give exact randomization inference. In their application, the naive effect of market-access growth from Chinese high-speed rail on employment disappears once expected access over counterfactual networks (permuting which planned lines opened) is controlled for. Recentering also helps power: recentered individual eligibility beats the classic "simulated instrument" in their Medicaid example.
+
+### Applied: exposure to new fulfillment centers
+
+A region's delivery-speed gain from new fulfillment centers is a formula of which planned sites opened and how far each is from the region. Central regions gain under almost any opening set and were also growing faster, so regressing growth on realized exposure overstates the effect.
+
+1. Write down the assignment process for the shocks: which planned sites could have opened in this wave (and, if needed, within which groups opening was as good as random).
+2. Simulate a few hundred counterfactual opening sets and compute each region's expected exposure $\mu_i$.
+3. Regress outcomes on realized exposure controlling for $\mu_i$; check balance by regressing pre-period growth on $z_i$ controlling for $\mu_i$.
+4. Infer by randomization over the counterfactual opening sets, not with region-clustered errors, since all regions share the same few site-level shocks.
+
+In the drill (Section 7, Part D), naive OLS gives 0.655 against a true 0.5; controlling for expected exposure gives 0.516 (Monte Carlo mean over 200 opening draws 0.501). Conventional robust standard errors (0.018) understate the true sampling spread (0.041), which is why inference should use the shock draws.
+
+**How to say it:** "Exposure built from a formula isn't random even when the shocks are. I'd compute expected exposure by redrawing the shocks from their assignment process, control for it, and do inference over those same draws. For shift-share, I'd say whether I'm relying on shocks or shares, because that decides the controls, the diagnostics, and the standard errors."
+
+*Sections 1–3b draw on Peter Hull's graduate slides (IV mechanics, IV identification, shift-share and recentered IV) and his crash course, summarized in our own words.*
+
+## 4. Regression discontinuity: theory, estimation, validity
+
+When a rule assigns treatment by whether a score crosses a cutoff, units just above and just below are comparable, and the jump in outcomes at the cutoff identifies a local causal effect. Companies are full of such rules.
+
+### Theory
+
+**Sharp RD.** Treatment D = 1{X ≥ c} for running variable X and cutoff c. If E\[Y(0) | X\] and E\[Y(1) | X\] are continuous at c:
+
+$$
+\tau_{RD} = \lim_{x \downarrow c} E[Y|X{=}x] - \lim_{x \uparrow c} E[Y|X{=}x] = E[Y(1) - Y(0) \mid X = c]
+$$
+
+The estimand is the effect **at the cutoff only**. Extrapolating away from c requires extra assumptions (for example, that effects don’t vary with X, checkable with multiple cutoffs).
+
+**Fuzzy RD.** Crossing c changes the *probability* of treatment, not treatment itself. The ratio of the outcome jump to the treatment jump is a Wald estimator: a LATE for compliers at the cutoff. Estimate by 2SLS with 1{X ≥ c} as the instrument within the bandwidth.
+
+**Estimation.**
+
+- **Local linear regression** on each side, within bandwidth h, with a triangular kernel. Avoid high-order global polynomials (Gelman & Imbens, 2019): they give noisy, misleading estimates driven by points far from the cutoff.
+- **Bandwidth:** MSE-optimal bandwidths trade bias (wider h) against variance (narrower h). Because the MSE-optimal h leaves bias of the same order as the standard error, conventional confidence intervals under-cover. Calonico, Cattaneo & Titiunik (2014) provide **robust bias-corrected** intervals; this is the current standard (the rdrobust package in R, Stata, and Python).
+- **Discrete running variables** (whole dollars, ratings with few values): fewer effective points near c; use inference methods designed for discreteness.
+
+**Validity checks.**
+
+| Check | What it tests | Red flag |
+| --- | --- | --- |
+| Density of X at c (McCrary; Cattaneo–Jansson–Ma) | Manipulation: units sorting across the cutoff | Too many units just above c |
+| Covariate balance at c | Units just above and below are comparable | Pre-treatment covariates jump at c |
+| Placebo cutoffs | Jumps arise only at the true cutoff | Similar jumps at fake cutoffs |
+| Bandwidth sensitivity | Estimate isn’t an artefact of h | Estimate swings widely with h |
+| Donut RD | Robustness to units right at c | Estimate changes when nearby points are dropped |
+
+**Manipulation is economics, not just a test.** If agents know the cutoff and can influence X (customers adding items to reach free shipping, sellers managing ratings near a badge threshold), those who sort are systematically different, breaking continuity. The density test detects sorting; it does not fix it.
+
+**Regression kink design.** When a rule changes the *slope* of treatment intensity at c (for example, fee rates that change above a sales tier), the change in outcome slope divided by the change in treatment slope identifies a local marginal effect.
+
+**How to say it:** “RD gives the effect at the cutoff, using local linear regression with a data-driven bandwidth and robust bias-corrected intervals. I’d show the density test, covariate balance, and placebo cutoffs, and if people can manipulate the score, treat that as the central threat.”
+
+## 5. Applied RD: thresholds, bunching, geography, and rank
+
+Rules with cutoffs are everywhere in a large platform. The craft is knowing which ones give a clean RD and which are contaminated by sorting.
+
+### The free-shipping threshold
+
+Orders above a cart value (say $35) ship free. Question: how much does free shipping raise conversion?
+
+- **Naive RD:** compare conversion just above vs. just below $35 in *final* cart value. This is badly broken, because customers add items to cross the threshold. Final cart value is manipulated, and the customers who bunch above $35 are the most purchase-motivated.
+- **In the drill:** with no sorting, local linear RD recovers the true 8-point jump (estimates 0.082–0.084 at $5–10 bandwidths). With motivated buyers bunching, the density just above $35 is almost 4 times that just below, and the RD estimate inflates to 0.214, nearly three times the truth.
+- **Better designs:**
+  - Use the running variable *before* the customer can respond, such as cart value at first checkout view, if logged.
+  - **Donut RD:** drop observations near the cutoff where sorting occurs and extrapolate from outside; it trades bias for variance (drill: 0.101, SE 0.038).
+  - **Bunching estimation:** the excess mass above the threshold itself measures how many customers change behaviour, an informative estimand for pricing the threshold.
+  - **Randomize the threshold** across customers or regions: the cleanest answer if the decision is where to set it.
+
+### Other cutoffs at a platform
+
+| Rule | Running variable | Outcome question | Main threat |
+| --- | --- | --- | --- |
+| Seller badge at rating ≥ 4.5 | Average rating | Does the badge raise sales? | Sellers manage ratings near the cutoff; ratings are discrete |
+| Search ranking positions | Relevance score; position 1 vs. 2 | Causal effect of position on clicks | Scores near ties are noisy; ranking uses many signals |
+| Delivery zone boundaries | Distance to a geographic border | Effect of faster delivery promises | Other things change at borders (taxes, carriers) |
+| Fee tiers by monthly sales | Seller sales volume | Response to marginal fee rates (kink design) | Sellers time sales to stay below tiers |
+| Fraud score threshold for review | Risk score | Effect of manual review on customer experience | Thresholds tuned on outcomes; score recalibration |
+
+**Geographic RD.** Treat distance to the border as the running variable and compare locations just on either side. Use two-dimensional boundary methods (latitude and longitude) with boundary-segment fixed effects, and check whether anything else changes at the border.
+
+**Rank as a running variable.** When items are ranked by a continuous score, the score difference near the boundary between positions can serve as a running variable. Effects estimated this way capture the causal value of position, separate from the item quality that earned the position.
+
+**How to say it:** “For the free-shipping threshold, final cart value is manipulated, so a naive RD would be badly upward-biased; the density test will show it. I’d use the cart value before the customer reacts, a donut RD, or bunching estimation, and if the real question is where to set the threshold, randomize it.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** A promotion was randomized, but only 30% of offered customers used it. What do the ITT and IV estimates each tell you?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+ITT is the effect of offering the promotion, the right number for deciding whether to run the campaign again. IV (ITT / 0.30 if no one un-offered can use it) is the effect for those who used it; with one-sided non-compliance, that’s the ATT for users. It requires exclusion: the offer must not change behaviour among non-users (for example, by reminding them to shop). The IV estimate is about 3.3 times the ITT, with correspondingly wider confidence intervals.
+:::
+
+**Q2 (medium).** Your first-stage F is 6. What do you do?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+The instrument is weak: 2SLS is biased toward OLS and t-tests over-reject. Report Anderson–Rubin confidence sets (valid under weak instruments), or the tF-adjusted critical values. Check whether a robust/effective F is even lower given clustering. Look for a stronger instrument or more data; avoid adding many weak instruments, which worsens bias; if overidentified, consider LIML. Be transparent that the estimate is imprecise rather than presenting a point estimate with conventional standard errors.
+:::
+
+**Q3 (medium).** Why is OLS of quantity on price biased, and which way?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Simultaneity: price is set in response to demand. With dynamic pricing, positive demand shocks raise both price and quantity, so Cov(price, error) > 0 and the estimated elasticity is biased toward zero, possibly positive. Promotions timed to low-demand periods can bias in the other direction. The fix is an instrument that moves price independently of demand (cost shocks, randomized price tests), with controls for seasonality.
+:::
+
+**Q4 (high).** Use the free-shipping threshold to estimate how shipping fees change conversion. Customers add items to cross it. What do you do?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Final cart value is manipulated, so a naive RD compares motivated bunchers above with others below; the density test will show excess mass just above the threshold, and the estimate is biased upward. Options: use a pre-response running variable (cart value at first checkout view), a donut RD excluding the manipulation window, bunching estimation (excess mass measures how many customers respond to the threshold, useful for pricing), or randomizing the threshold across customers or regions. If the question is the optimal threshold, the randomized design answers it directly and also captures basket-building, an effect in its own right.
+:::
+
+**Q5 (high).** Seller appeals are randomly assigned to reviewers with different leniency. Design an IV for the effect of reinstatement on future sales.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Instrument: reviewer leniency, leaving out the seller's own case after partialling out assignment-pool fixed effects (date, appeal type) if assignment is random only within pools, as in UJIVE. Check independence by regressing seller characteristics on leniency. Exclusion: reviewers might differ in feedback that affects sellers directly, so measure that channel directly (comparing never-reinstated sellers across reviewers conditions on treatment and mixes never-takers with compliers). Monotonicity: check the first stage is positive in subgroups (and consider tests for average monotonicity). Report the robust F. Interpret as a LATE for marginal appeals, exactly those affected if review standards change.
+:::
+
+## 7. Coding drill: 2SLS by hand and an RD with bunching
+
+This 45-minute drill shows OLS bias in elasticities, why manual second-stage standard errors are wrong, how local linear RD works, and how bunching breaks it. Python with numpy, pandas, and statsmodels.
+
+```{.python}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+
+rng = np.random.default_rng(5)
+
+# ===== Part A: IV for price elasticity =====
+n = 5_000                                     # product-weeks
+cost = rng.normal(0, 1, n)                    # supplier cost shock (instrument)
+demand = rng.normal(0, 1, n)                  # unobserved demand shock
+log_p = 0.5 * cost + 0.6 * demand + rng.normal(0, 0.3, n)  # prices chase demand
+true_elast = -2.0
+log_q = 3 + true_elast * log_p + 1.5 * demand + rng.normal(0, 0.5, n)
+
+ols = sm.OLS(log_q, sm.add_constant(log_p)).fit(cov_type="HC1")
+
+first = sm.OLS(log_p, sm.add_constant(cost)).fit(cov_type="HC1")
+p_hat = first.fittedvalues
+second = sm.OLS(log_q, sm.add_constant(p_hat)).fit()
+b = second.params
+
+# correct 2SLS SE: residuals use actual log_p, not p_hat
+resid = log_q - (b[0] + b[1] * log_p)
+X_hat = sm.add_constant(p_hat)
+bread = np.linalg.inv(X_hat.T @ X_hat)
+meat = X_hat.T @ (X_hat * (resid**2)[:, None])
+se_correct = np.sqrt(np.diag(bread @ meat @ bread))[1]
+
+print(f"OLS {ols.params[1]:.2f}; first-stage F {first.tvalues[1]**2:.0f}")
+print(f"2SLS {b[1]:.2f} (naive SE {second.bse[1]:.3f}, correct SE {se_correct:.3f})")
+
+# ===== Part B: RD at a $35 free-shipping threshold =====
+m = 100_000
+cart = rng.uniform(15, 55, m)
+threshold, true_jump = 35, 0.08
+free = (cart >= threshold).astype(int)
+buy = rng.binomial(1, 0.30 + 0.006 * (cart - threshold) + true_jump * free)
+rd = pd.DataFrame({"x": cart - threshold, "free": free, "buy": buy})
+
+def local_linear(data, h, donut=0.0):
+    s = data[(data.x.abs() <= h) & (data.x.abs() >= donut)]
+    w = 1 - s.x.abs() / h                      # triangular kernel
+    X = sm.add_constant(np.column_stack([s.free, s.x, s.free * s.x]))
+    fit = sm.WLS(s.buy.values, X, weights=w.values).fit(cov_type="HC1")
+    return fit.params[1], fit.bse[1], len(s)
+
+for h in [2.5, 5, 10]:
+    est, se, nn = local_linear(rd, h)
+    print(f"RD h=${h}: {est:.3f} (SE {se:.3f}), n={nn}")
+
+# ===== Part C: motivated buyers bunch above the threshold =====
+mot = rng.uniform(0, 1, m) < 0.5
+base = 0.20 + 0.006 * (cart - threshold) + 0.20 * mot
+cart_b = cart.copy()
+shift = mot & (cart >= 30) & (cart < threshold)
+cart_b[shift] = rng.uniform(threshold, threshold + 3, shift.sum())
+free_b = (cart_b >= threshold).astype(int)
+buy_b = rng.binomial(1, np.clip(base + true_jump * free_b, 0, 1))
+rd_b = pd.DataFrame({"x": cart_b - threshold, "free": free_b, "buy": buy_b})
+
+below = ((rd_b.x >= -1) & (rd_b.x < 0)).sum()
+above = ((rd_b.x >= 0) & (rd_b.x < 1)).sum()
+print(f"Bunching: counts in $1 below/above = {below}/{above}")
+print("Bunched RD (h=$5): %.3f (SE %.3f)" % local_linear(rd_b, 5)[:2])
+print("Donut RD (|x| in [5,10]): %.3f (SE %.3f)" % local_linear(rd_b, 10, donut=5)[:2])
+```
+
+**Results from a test run (seed 5)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| OLS elasticity | −0.71 | Biased toward zero (truth −2.0) |
+| First-stage F | 2,778 | Strong instrument |
+| 2SLS elasticity | −2.06 | Recovers the truth |
+| 2SLS SE: naive second stage vs. correct | 0.024 vs. 0.046 | Manual second stage understates SE by about half |
+| RD at h = $2.5 / $5 / $10 | 0.064 / 0.084 / 0.082 | Truth 0.08; narrower bandwidth is noisier |
+| Counts in $1 bins below/above, with bunching | 1,255 / 4,677 | Density test would flag manipulation |
+| RD with bunching (h = $5) | 0.214 | Nearly 3 times the truth |
+| Donut RD | 0.101 (SE 0.038) | Bias removed, at a large cost in precision |
+
+**Extensions**
+
+1. Weaken the instrument (change 0.5 to 0.05 in `log_p`) and watch 2SLS drift toward OLS and its SE explode; compute an Anderson–Rubin interval by grid search over ε.
+2. Install `rdrobust` (`pip install rdrobust`) and compare its robust bias-corrected interval with Part B.
+3. Make the true jump depend on cart value and verify that RD recovers the effect at $35 only.
+
+### Part D: recentering a formula instrument
+
+The script `code/day04_recentering_drill.py` builds 2,000 regions and 400 planned fulfillment-center sites clustered near the centre; 150 open at random. Exposure is a proximity-weighted count of opened sites, and central regions were growing faster anyway.
+
+```{.python}
+mu = np.mean([exposure(rng.choice(K, OPEN, replace=False)) for _ in range(500)], axis=0)
+naive = ols(y, [z])            # biased: central regions have high exposure under any draw
+ctrl = ols(y, [z, mu])         # control for expected exposure
+recentered = ols(y, [z - mu])  # recentering alone
+```
+
+| Quantity | Value (seed 4) | Lesson |
+| --- | --- | --- |
+| True effect | 0.5 | |
+| Naive OLS on exposure | 0.655 (SE 0.005) | Expected exposure is correlated with centrality (0.93) |
+| Controlling for expected exposure | 0.516 (SE 0.018) | Bias removed |
+| Recentered exposure only | 0.105 (SE 0.073) | Valid but very noisy: expected exposure stays in the residual |
+| Monte Carlo over 200 opening draws: naive / control / recentered only | means 0.652 / 0.501 / 0.459; s.d. 0.008 / 0.041 / 0.597 | Control for μ (and recenter): unbiased and precise |
+| Randomization p-value for zero effect | < 0.002 | Inference from the same draws |
+| Placebo with no true effect: naive / control | 0.155 / 0.016 | Naive regression finds a spurious effect |
+
+## 8. Self-check quiz
+
+Ready for Day 5 if you can answer 8 of these 10 without looking back.
+
+- ☐ State the four LATE assumptions and say which are testable.
+- ☐ Why does one-sided non-compliance make LATE equal ATT?
+- ☐ How can you describe compliers if you can’t identify them individually?
+- ☐ What first-stage F does Lee et al. (2022) say is needed for a valid 5% t-test, and what do you report below it?
+- ☐ Why can’t an overidentification test establish instrument validity under heterogeneous effects?
+- ☐ Give two instruments for price and the main exclusion threat for each.
+- ☐ What does a fuzzy RD estimate, and how is it computed?
+- ☐ Why avoid high-order global polynomials in RD?
+- ☐ Name three RD validity checks and what each would reveal.
+- ☐ Why is the naive free-shipping RD biased, and in which direction?
+
+::: {.callout-tip collapse="true" title="Answers to the trickier items"}
+Testable: relevance (first stage) only; independence is partly checkable via covariate balance; exclusion and monotonicity are not testable directly. One-sided non-compliance: with no always-takers, all treated units are compliers, so the complier effect is the effect on the treated. Free-shipping RD: upward bias, because purchase-motivated customers add items to cross the threshold, so those just above are more likely to buy anyway.
+:::
+
+## Part 2: paper deep dives
+
+::: {.callout-note}
+**About the reproduced results.** Paper 1 (Abadie, Angrist, Frandsen & Pischke, 2026, NBER WP 36203) is copyrighted, all rights reserved. This chapter explains it in our own words and quotes only headline numbers; read the paper for the full tables and figures. Paper 2 (Rakshit, Levis & Keele, 2026) is open access under CC BY.
+:::
+
+
+This part walks through two 2026 papers section by section, in plain language, so you can discuss either one in an interview without having the paper in front of you.
+
+|  | Paper 1 | Paper 2 |
+| --- | --- | --- |
+| Citation | Abadie, Angrist, Frandsen & Pischke (2026), “Doing Regression Discontinuity Designs,” NBER Working Paper 36203 (a draft chapter of *‘Metrics Remastered*) | Rakshit, Levis & Keele (2026), “Local effects of continuous instruments without positivity,” *Journal of the Royal Statistical Society Series B* |
+| Topic | Practical RD: plots, estimation, covariates, manipulation, discrete scores, multiple cutoffs, extrapolation | IV with a continuous instrument when some instrument values are impossible for some units |
+| Why it matters at Amazon | Thresholds are everywhere: free-shipping minimums, badge cutoffs, fee tiers, score-based eligibility | Many natural instruments are continuous: distance to a fulfillment center, delivery time, reviewer leniency, price shocks |
+| Main running examples | Army enlistment test cutoffs; union elections; a company scholarship; Boston exam schools | Time to surgery as an instrument for emergency surgery |
+
+**How to study it:** read one paper section per sitting, then answer that section’s “Check yourself” questions aloud. Each section ends with an Amazon translation, because interviewers care more about whether you can apply an idea than whether you can recite it.
+
+**Note on Paper 2:** the full text of sections 1–4 (setup, estimand, identification, estimation, theory) was available to me; for sections 5–8 (extensions, simulation, application, discussion) I only had the abstract, so those parts are summarized at that level and flagged.
+
+## P1.1 Paper 1, §1: the killer plot
+
+**The opening analogy.** Australia’s Rabbit-Proof Fence (completed 1907) split land into cleared farmland on one side and native vegetation on the other. Atmospheric scientists compare clouds on either side to estimate how land use affects weather. Everything except land cover is the same across a thin line, so any difference at the line is causal. That is the RD logic in one picture.
+
+**The running example.** Army applicants take the Armed Forces Qualification Test (AFQT), reported as a percentile. AFQT is the **running variable**: the variable cutoffs are defined on. Two cutoffs matter:
+
+| Cutoff | Why enlistment jumps there | Jump in enlistment | Jump in earnings 1 year later |
+| --- | --- | --- | --- |
+| 31 | Applicants below 31 are mostly turned away (they can retake, but many don’t get in) | From under 40% to about 50% | About $1,200 |
+| 50 | Enlistment bonuses start above the median; GED holders need at least 50 | To about 60% | About $500 |
+
+The data are Army applicants from 1990–2011 (Greenberg et al., 2022).
+
+**From plot to causal estimate.** If the earnings jump happens *only because* enlistment jumps, divide one by the other: earnings jump ÷ enlistment jump = effect of enlisting for applicants near the cutoff. Done properly by 2SLS (§2), the paper finds enlistment raises earnings a year later by about 80% near 31 and 66% near 50. This is IV with the cutoff dummy as the instrument.
+
+**What makes a plot a “killer plot.”**
+
+- Plot **conditional means of the outcome by running-variable value, with no fitted lines**. Fitted curves can manufacture a break that isn’t there (Korting et al., 2023, showed viewers are misled by fitted lines).
+- If the running variable is discrete and the sample large (AFQT percentiles), plot one dot per value.
+- If it is continuous or the sample small, **bin** it. Bins must never straddle the cutoff, since a bin mixing both sides blurs the jump.
+- Prefer **equal-count bins** (same number of observations per bin). They are wider where data are thin, so bin widths double as a picture of the running variable’s density. Calonico, Cattaneo & Titiunik (2015) give a data-driven version, at the cost that the optimal bins differ by outcome and subgroup.
+
+**The paper’s rule of thumb.** If the plot shows a clear jump, technical choices (bandwidth, smoothing) won’t change much. If the plot doesn’t show it, no estimator will make the result convincing. Show, don’t tell.
+
+### Amazon translation
+
+Before estimating the effect of a free-shipping threshold or a seller badge, plot average conversion (or sales) against cart value (or rating) in bins on each side of the cutoff, with no fitted lines. Bring that plot to the meeting first; it is the evidence the stakeholders can see for themselves.
+
+### Check yourself
+
+- Why should bins not straddle the cutoff?
+- Why might fitted regression lines on an RD plot mislead?
+- How do you turn the earnings jump and the enlistment jump into an effect of enlisting, and what assumption does that need?
+
+## P1.2 Paper 1, §2: estimation and inference
+
+### Setup in IV language
+
+Z = 1{R ≥ r₀} (cleared the cutoff) is the instrument; D (enlisted) is the treatment; Y(d) are potential outcomes and D(z) potential treatment. Observed Y = Y(D), D = D(Z).
+
+**Assumption 1 (RD validity):**
+
+| Part | Statement | IV analogue | Plain meaning |
+| --- | --- | --- | --- |
+| (a) | The joint distribution of (Y(0), Y(1), D(0), D(1)) given R is continuous at r₀ | Independence and exclusion | People just above and below are alike, and nothing besides treatment changes at the cutoff |
+| (b) | E\[D \| R\] jumps at r₀ | Relevance (first stage) | Crossing the cutoff actually changes treatment |
+| (c) | D(1) ≥ D(0) for everyone | Monotonicity | Qualifying never makes anyone less likely to enlist |
+
+Two ways (a) fails, both worth naming in interviews:
+
+- **Another program uses the same cutoff** (say a scholarship at AFQT 31). The jump then mixes both effects: an exclusion violation.
+- **Manipulation:** if applicants can push their score over the line, those with most to gain (low Y(0)) sort above it, so the two sides are no longer comparable (§4).
+
+**Reduced form** (eq. 1): δ\_RD = lim from the right of E\[Y | R = r\] − lim from the left, the jump in the outcome at r₀.
+
+### Why regression, not a simple difference in means near the cutoff
+
+Comparing means in a window has bias from the slope of the outcome within the window. **Local polynomial regression** fits a polynomial on each side, with weights that fall with distance from the cutoff, and reads off the gap at r₀. The sharp-design equation (eq. 2), with local quadratic control:
+
+$$
+Y_i = \alpha_0 + \delta^{RD} Z_i + \beta_{01} R_i + \beta_{02} R_i^2 + \beta_{03}(R_i - r_0)Z_i + \beta_{04}(R_i - r_0)^2 Z_i + \varepsilon_i
+$$
+
+estimated by weighted least squares with weights K((Rᵢ − r₀)/h). The interaction terms let the curve differ on each side.
+
+**Linear or quadratic?** Early practice used local linear regression (LLR). The authors now prefer **local quadratic regression (LQR)** with an MSE-optimal bandwidth, citing evidence that it reduces bias and gives narrower intervals with correct coverage (Calonico, Cattaneo & Titiunik 2014; Pei et al. 2022), and that it better reproduces experimental benchmarks (Hyytinen et al. 2018, using elections decided by lottery-like ties).
+
+**Kernel:** uniform (equal weight within h) or triangular (weights fall linearly to zero at ±h). Any reasonable kernel gives similar answers.
+
+**Bandwidth matters most.** Wider h: more data, more precision, but worse polynomial approximation (bias). Narrower h: less bias, less precision. MSE-optimal formulas (Imbens & Kalyanaraman 2012; Calonico, Cattaneo & Titiunik 2014) formalize the trade-off, with two caveats:
+
+- The MSE-optimal bandwidth deliberately accepts some bias, so confidence intervals that ignore it are misleading.
+- The formulas need a “pilot” bandwidth to estimate curvature, so the choice never fully disappears (“bandwidths all the way down”).
+
+Hence the practical rule: **report estimates over a range of bandwidths; RD is most convincing when estimates barely move.**
+
+**A subtle practical point (footnote 4).** Calonico, Cattaneo & Titiunik propose an LLR point estimate with a bias-corrected LQR confidence interval, but then the interval is not centered on the estimate. The authors instead estimate by LQR at the LLR-optimal bandwidth and use ordinary intervals (estimate ± 1.96 × robust SE).
+
+**Newer alternative (footnote 2).** Ghosh, Imbens & Wager (2026) assume the treatment effect is linear in the running variable, gaining precision in sharp designs; it hasn’t yet been extended to fuzzy designs.
+
+### Fuzzy RD = 2SLS
+
+The first stage replaces Y with D in eq. 2 (coefficient φ = jump in enlistment). The causal effect is reduced form ÷ first stage, computed by 2SLS with Z excluded and the running-variable terms as controls, using **the same polynomial, kernel, and bandwidth in both stages**. The estimand (eq. 3) is a LATE at the cutoff:
+
+$$
+\tau^{RD} = E[Y_i(1) - Y_i(0) \mid R_i = r_0,\; D_i(1) > D_i(0)]
+$$
+
+the effect for compliers (applicants whose enlistment depends on clearing the cutoff) with scores at the cutoff.
+
+### The evidence (Figure 3)
+
+|  | Cutoff 31 | Cutoff 50 |
+| --- | --- | --- |
+| MSE-optimal bandwidth | 9 | 11 |
+| Estimated effect of enlisting on next-year earnings | Roughly $11,000–12,000 across bandwidths 5–18 | About $14,000 at h = 5, settling around $12,000 at wider bandwidths |
+| Precision | Confidence intervals about 3 times wider at h = 5 than at h = 18 | Same pattern, more pronounced |
+
+Estimates exceed a third of mean earnings and barely move with bandwidth, which suggests the precise, wide-bandwidth estimates are not biased.
+
+### Amazon translation
+
+For a badge awarded at a 4.5-star rating that only some eligible sellers display (fuzzy), estimate first stage (badge display) and reduced form (sales) with the same local quadratic specification and bandwidth via 2SLS, and show a bandwidth-sensitivity plot like Figure 3. Report the estimand precisely: the effect of displaying the badge for compliant sellers rated about 4.5.
+
+### Check yourself
+
+- State the three parts of Assumption 1 and their IV counterparts.
+- Why do the authors prefer LQR, and what bandwidth do they pair it with?
+- Why can confidence intervals at the MSE-optimal bandwidth be misleading?
+- Who are the compliers in the Army design, and what does τ\_RD represent?
+
+## P1.3 Paper 1, §3 and appendix: RD with covariates
+
+### Additive covariates: safe and helpful
+
+A valid RD needs no controls beyond the running variable, but **pre-treatment** covariates X (high-school GPA, parents’ income) can improve precision. Add γ′X to both first and second stages (eq. 4).
+
+**Why linear control for X is fine even if outcomes depend on X nonlinearly:** if X’s distribution is continuous at the cutoff, X is locally balanced across it, so X (and any function of X) is locally uncorrelated with Z. Leaving X out therefore causes no omitted variable bias; putting it in linearly just soaks up residual variance (Calonico et al. 2019). Never include post-treatment variables.
+
+### Interactions: where things go wrong
+
+To estimate effects by group (say Black vs. White applicants), it is tempting to add X × Z to the reduced form (eq. 5), or X × D in 2SLS with X × Z as an extra instrument (just-identified):
+
+$$
+Y_i = \alpha_0 + [\delta_0^{RD} + \pi' X_i] Z_i + \text{(running-variable terms)} + \gamma' X_i + \varepsilon_i
+$$
+
+Here δ₀ + π′x is the effect for group x, and δ₀ is the effect for X = 0 (White applicants if X is a Black dummy).
+
+**The trap:** this specification lets the treatment effect differ by group but forces the running-variable slopes to be the same for both groups. If the outcome–score relationship differs by group, the misspecified slopes leak into the group-specific effects, an omitted variable bias in interacted models (also emphasized by Feigenberg, Ost & Qureshi 2025).
+
+**The rule:** *when treatment interacts with a covariate, the running-variable controls must interact with it too* (add X × R terms). Even that is not identical to estimating separately by group, which would also need the X × R × Z terms. With a low-dimensional covariate like race, the foolproof approach is to **run the RD separately for each group**.
+
+### The evidence: long-run earnings by race (Figure 4, Table 1)
+
+Earnings 11–19 years after applying jump at the cutoffs for Black applicants (about $550 at 31 and $1,100 at 50) but barely move for White applicants. Fuzzy RD estimates of the effect of enlisting on annual earnings (standard errors in parentheses):
+
+Headline from the paper's Table 1: in the fully interacted specification the Black–White gap in long-run earnings effects is roughly $9,300 at the 31 cutoff and $12,000 at the 50 cutoff; the treatment-interaction-only shortcut shrinks both gaps to about $2,500 with misleadingly small standard errors. See the paper for the full table.
+
+
+The pooled “all applicants” estimates hide large gains for Black veterans. And the shortcut specification (last column) shrinks the Black–White gap from about $9,300 to $2,500 at the 31 cutoff and makes the gap at 50 insignificant: exactly the interaction bias the section warns about.
+
+### Appendix: why the interaction shortcut is biased
+
+The appendix proves the point in a simple non-RD setting: constant treatment effect τ, binary control R that makes treatment as good as random (CIA), a binary covariate X balanced given R. Estimate
+
+$$
+Y = \alpha + \tau^{o} D + \beta_1 R + \beta_2 DR + \gamma X + \pi DX + e
+$$
+
+which interacts D with X but omits X × R. Then
+
+$$
+\tau^{o} = \tau - \pi\, E[X \mid R = 0]
+$$
+
+so τᵒ is biased whenever π ≠ 0 and E\[X | R = 0\] ≠ 0, and π is generically nonzero once X correlates with Y(0), even though the true effect is constant. Centering X doesn’t fix it. Adding X × R does: with binary X and R, {1, R, X, XR} fully describes E\[Y(0) | R, X\], so the model fits the true conditional mean without the triple interaction.
+
+### Amazon translation
+
+Estimating a badge’s effect separately for new vs. established sellers? Either run the RD separately for each seller group, or interact *every* running-variable term with the group dummy, not just the treatment. Otherwise the gap between groups can be badly wrong, as in Table 1.
+
+### Check yourself
+
+- Why does additive control for X not cause bias in RD, even if outcomes are nonlinear in X?
+- What goes wrong if you interact treatment with X but not the running variable with X?
+- In Table 1, how does the shortcut specification change the Black–White gap at the 31 cutoff?
+
+## P1.4 Paper 1, §4: manipulation and heaping
+
+### The setting: close union elections
+
+Workers vote on union representation; the **running variable is the union’s margin of victory** (negative when the union loses). Very close elections look like coin flips, so RD should identify union effects on wages and employment (DiNardo & Lee 2004; Frandsen 2021).
+
+**But both sides fight over close results.** In a 2020 Portland hospital vote, the union won 384–383; management successfully challenged one ballot, producing a tie, which goes to the employer under labour board rules. Recounts and ballot challenges let the running variable be manipulated exactly at the cutoff.
+
+**Why manipulation breaks RD:** the parties most likely to manipulate are those with the most at stake. Employers who’d lose most from a union overturn close union wins, so such firms vanish just right of the cutoff; unions with most to gain challenge close losses, so those vanish just left. The two sides of the cutoff then differ in potential outcomes, violating Assumption 1(a).
+
+### Detecting manipulation
+
+**Look at the histogram of the running variable.** Without manipulation it should be smooth through the cutoff. Figure 5 shows a shortage of narrow union wins in years when Republicans controlled the National Labor Relations Board (NLRB), and a shortage of narrow losses under Democratic or split control.
+
+**Formal tests:**
+
+| Test | Idea | When to use |
+| --- | --- | --- |
+| McCrary (2008) | Fit local linear models to the log density on each side; test for a jump at the cutoff | Continuous running variable |
+| Frandsen (2017) | If the probability mass is smooth, the share of observations exactly at the cutoff, among those at or next to it, should be about one-third; test with binomial critical values | Discrete running variable (vote counts) |
+
+
+Headline from the paper's Table 2: both density tests reject smoothness (p < 0.05) for elections decided under Republican-controlled NLRBs, but not for Democratic or split boards or for all elections pooled.
+
+
+Evidence of manipulation is strong under Republican boards, weaker otherwise, and **disappears when the regimes are pooled because the manipulation runs in opposite directions**. Lesson: run density tests within subgroups where the incentive to manipulate differs.
+
+**Placebo outcome test.** A union election can’t change last year’s payroll, yet Figure 6 shows a jump in pre-election log payroll at the cutoff: an RD estimate of 0.107 (SE 0.036). A “treatment effect” on a pre-treatment outcome is a red flag that the sides differ.
+
+### Heaping is not manipulation
+
+AFQT percentiles have spikes at 32, 35, 42, and 53 and no one at exactly 60 (Figure 7). These arise mechanically from converting raw scores to percentiles (several raw scores map to one percentile, or none). Heaping caused by scoring rules, not by anyone trying to change treatment, is usually harmless: earnings show no anomalies at those values.
+
+### Fixing manipulation, option 1: DD-RD (RD in changes)
+
+If the manipulation-induced difference between the two sides is stable over time, difference it out. Use the **change** in the outcome as the dependent variable. The identifying assumption becomes parallel trends at the cutoff: *changes* in untreated outcomes are continuous at the cutoff, even if levels are not.
+
+Testable implication: pre-election changes should show no jump.
+
+Headline from the paper's Table 3: the conventional RD fails the placebo (a pre-election payroll "effect" of about 0.11 log points), while the DD-RD passes it (about zero) and finds that a union win lowers payroll by roughly 12%.
+
+
+Once the selection bias is differenced out, union wins **reduce payroll by about 11% (a log change of −0.12)**, a large effect that conventional RD completely missed.
+
+### Fixing manipulation, option 2: donut RD
+
+Drop observations within a radius d of the cutoff where manipulation occurs and fit polynomials on the rest (Barreca et al. 2011). Noack & Rothe (2023) justify it when the donut radius is small relative to the bandwidth. The cost: you must **extrapolate across the hole**, which inflates variance.
+
+Headline: the donut estimates are far noisier, with standard errors that grow quickly with the donut radius, so in this application the donut gives little usable information and the DD-RD is preferred.
+
+
+Here donut estimates are imprecise and swing with the radius (post-election effects range from −0.27 to 0.25), so the authors find the donut unsatisfying for this application and prefer DD-RD.
+
+**Another option (footnote 8):** use a version of the running variable that can’t be manipulated, such as the initial vote count before challenges, or a proxy imputed from something outside anyone’s control (Angrist et al. 2019 imputed school enrollment from birthdays).
+
+### Amazon translation
+
+The free-shipping threshold is the textbook manipulation case: customers add items to cross it. Steps: (1) histogram of cart values for bunching above the threshold; (2) placebo RD on pre-period outcomes such as last month’s spending; (3) if manipulation is present, use a pre-manipulation running variable (cart value at first checkout view), an RD on changes (DD-RD) if you have pre-period outcomes, or a donut, reporting how estimates move with the radius.
+
+### Check yourself
+
+- Why might pooling Republican and Democratic years hide manipulation?
+- What does a jump in pre-election payroll tell you, and why?
+- State the DD-RD identifying assumption. What is its testable implication, and did it pass here?
+- Why are donut estimates less precise than ordinary RD estimates?
+
+## P1.5 Paper 1, §5: discrete running variables
+
+### The problem
+
+The authors’ analogy: up close, a Monet water-lily painting dissolves into separate brush strokes. Most running variables are like that: AFQT percentiles and vote counts are integers. Near the cutoff there are only a few distinct values, so the RD estimate **extrapolates** from the nearest observed values to the cutoff itself. The polynomial you choose then shapes that extrapolation, so results can depend on it.
+
+### The evidence: sensitivity to polynomial order (Table 4)
+
+Effects of enlisting on annual earnings 11–19 years later, bandwidth 18, uniform kernel (standard errors in parentheses):
+
+Headline from the paper's Table 4: with a coarse running variable, estimates move a lot with the polynomial order (for Black applicants at the 50 cutoff, from roughly $8,000 with a linear fit to about $15,500 with a quadratic), and the honest worst-case intervals are wide enough to include zero in most cells.
+
+
+At 31 for Black applicants, estimates are stable (about $5,500). At 50 they range from $8,000 to $15,500 depending on the polynomial; the pooled quadratic estimate is over 50% larger than the linear one.
+
+### Honest inference: Kolesár & Rothe (2018)
+
+Key idea: with local linear control, the bias from extrapolating to the cutoff is proportional to the **curvature** (second derivatives) of the outcome and treatment conditional means. You can’t estimate the bias, but if you’re willing to bound the curvature (K\_Y for the outcome, K\_D for treatment), you can bound the worst-case bias. Then build a confidence interval that’s valid for any bias within that bound: instead of ±1.96 × SE, use a critical value from a normal distribution centered at the worst-case bias (relative to the SE). The RDHonest software (Kolesár 2026) does this.
+
+- The authors set the curvature bounds at the largest second derivatives estimated from quadratic fits.
+- Result: worst-case intervals are much wider; only the interval for Black applicants at 31 excludes zero.
+- Their judgment: given the obvious jumps in the plots and consistent signs across specifications, these bounds look needlessly conservative. The pooled White estimates are close to zero in every specification, which supports the overall story.
+
+**Alternative (footnote 13):** Graetz & Nordin (2026) compare the change in the outcome between adjacent values right at the cutoff with changes between adjacent values elsewhere; it also gives wide intervals.
+
+### What to say about this in practice
+
+1. With a discrete running variable, report linear, quadratic, and (perhaps) cubic results side by side.
+2. Report an honest (worst-case) interval with your curvature assumption stated.
+3. Weigh the result as a whole: plot, stability across specifications, pooled estimates, and placebo outcomes, rather than a single p-value.
+
+### Amazon translation
+
+Seller ratings shown to one decimal place (4.4 vs. 4.5) and integer review counts are discrete running variables. A badge at 4.5 stars has only a few support points nearby, so show results across polynomial orders and report an RDHonest interval; if possible, use the underlying unrounded average rating as the running variable.
+
+### Check yourself
+
+- Why does a discrete running variable force extrapolation?
+- What does a worst-case (honest) confidence interval assume, and why is it wider?
+- Why do the authors think the honest intervals here are too conservative?
+
+## P1.6 Paper 1, §6: multiple cutoffs and the RD propensity score
+
+### Part A: one running variable, two cutoffs (Army)
+
+Enlistment jumps at AFQT 31 and at 50, for different reasons (eligibility vs. bonuses). Use both as instruments for one treatment.
+
+**How to set up the data:**
+
+1. Take applicants within the bandwidth around 31 and, separately, within the bandwidth around 50.
+2. **Stack** the two samples. Applicants in both bandwidths appear twice, giving N₁ + N₂ rows.
+3. Let H₁, H₂ mark which subsample a row belongs to. Give each subsample its own intercept and local quadratic in the running variable (eq. 6–8), and its own qualification dummy Z₁ or Z₂.
+4. Estimate by kernel-weighted 2SLS; **cluster standard errors by applicant** because some appear twice.
+
+With two instruments (over-identified), 2SLS gives a weighted average of the two cutoff-specific effects, a useful summary if compliers differ across cutoffs. A **just-identified** version uses a single instrument: Z = Z₁ in the 31 sample and Z₂ in the 50 sample.
+
+
+Headline from the paper's Table 1, Panels C–D: pooling the two cutoffs shrinks the standard errors noticeably (to about $1,300 for all applicants); the pooled effect is about $3,000 for all applicants and about $9,000 for Black applicants, with an effect near zero for White applicants.
+
+
+Pooled estimates fall between the single-cutoff estimates and are **more precise than either** (the Black SE of 2,163 is below the best single-cutoff SE of 2,754).
+
+### Part B: two running variables, three cutoffs (a company scholarship)
+
+A large technology company (“LTC”) offers scholarships to employees’ children. Two ways to qualify:
+
+- **Merit:** merit score ≥ merit cutoff; or
+- **Merit and need:** suggested parental contribution (SPC) below the SPC cutoff *and* merit score ≥ a lower merit-and-need cutoff.
+
+The qualifying region in (merit, SPC) space is a staircase (Figure 9). The design is fuzzy: some qualifiers don’t receive awards, some non-qualifiers get them on review.
+
+**The key idea: the local propensity score.** With one cutoff, units just above and below are equally likely to be on either side, so the local probability of qualifying is 1/2, like a simple randomized experiment. With a staircase boundary, that probability **varies along the boundary**, like a stratified experiment where assignment probabilities differ by stratum. Near the cutoffs, running variables behave as if uniform and independent (Abdulkadıroğlu et al. 2022), so the probabilities can be computed:
+
+| Where the applicant sits | Why | Local probability of qualifying |
+| --- | --- | --- |
+| Near one cutoff only (an edge of the staircase) | Coin flip on that one score | 0.50 |
+| Near both the merit cutoff and the SPC cutoff (outer corner) | Qualifies by clearing either the merit cutoff or the SPC cutoff | 1 − ½ × ½ = **0.75** |
+| Near both the merit-and-need cutoff and the SPC cutoff (inner corner) | Must clear both | ½ × ½ = **0.25** |
+| Far inside / far outside the region | Status not random | 1 or 0 (excluded) |
+
+**Estimation (eq. 9–10):** keep only applicants with a local score strictly between 0 and 1 (the **risk sample**); run 2SLS with qualification as the instrument, **dummies for each propensity-score value** (like strata dummies in a stratified experiment), cutoff-and-year-specific local quadratics, year dummies, and a few covariates; cluster by applicant. Without score controls, applicants who are more likely to qualify would differ systematically from others: omitted variable bias.
+
+
+Headline from the paper's Table 5: the award's effect on enrolling at a most competitive college is about 10 points by full-sample OLS but only about 4–5 points within the risk sample, and the propensity-score 2SLS estimates are similar in size but imprecise; effects on enrolling at any four-year college are near zero. Restricting to units with nondegenerate assignment risk is what removes most of the selection bias.
+
+
+Takeaways:
+
+- The scholarship doesn’t change whether students attend a 4-year college (they’re all college-bound), but may shift them toward selective colleges.
+- Full-sample OLS roughly halves in the risk sample: selection bias from the strong link between merit and awards.
+- 2SLS estimates with propensity-score control are similar to risk-sample OLS but less precise, and not significant.
+
+**The alternative: distance to the boundary** (Cattaneo, Titiunik & Vazquez-Bare 2020). Collapse the two scores (standardized) into one running variable: the Euclidean distance to the nearest point on the boundary, negative for non-qualifiers. Simple, one bandwidth, but it ignores that qualification risk differs along the boundary. Here it gives roughly double the propensity-score estimates for selective enrollment, and is fragile: the first stage is 27% larger with linear than quadratic control, and one enrollment estimate flips sign (−0.049 to 0.052). The authors find the propensity-score approach clearer and more consistent.
+
+### Amazon translation
+
+Eligibility that depends on two scores (for example, a seller program requiring a rating above X *or* a sales volume above Y plus a low defect rate) creates a staircase boundary. Compute the local qualification probability for each part of the boundary, restrict to the risk sample, and include dummies for those probabilities in 2SLS, rather than treating everyone near any boundary alike.
+
+### Check yourself
+
+- Why stack samples and cluster by applicant in the two-cutoff Army design?
+- Why is the local propensity score 0.75 at one corner and 0.25 at the other?
+- What goes wrong if you ignore the propensity score and pool everyone near the boundary?
+- What does the distance-to-boundary approach throw away?
+
+## P1.7 Paper 1, §7: effects away from the cutoff (“Wanna get away?”)
+
+### The limitation
+
+RD identifies effects **at the cutoff**. Effects for units far from it can differ: a high-scoring Army applicant has better outside options than a marginal one; a union that wins in a landslide may matter more than one that squeaks in.
+
+**Exam schools make the question concrete.** Selective public high schools admit applicants above a test-score cutoff. RD studies in Boston, New York, and Chicago find little benefit for applicants near the cutoff (negative in Chicago). The **mismatch hypothesis** says students admitted well below the usual bar may struggle in an advanced curriculum. But those applicants are far from the cutoff, outside any RD bandwidth.
+
+### The idea: Angrist & Rokkanen (2015)
+
+If you observe earlier test scores X that strongly predict the running variable R (the admission test), you can assume R is unrelated to potential outcomes once you condition on X: R is X plus noise.
+
+**Assumption 2 (RD conditional independence):**
+
+$$
+E[Y_i^*(z) \mid R_i, X_i] = E[Y_i^*(z) \mid X_i], \quad z \in \{0, 1\}
+$$
+
+where Y\*(z) is the outcome under offer status z.
+
+**Why this is more defensible than an ordinary selection-on-observables assumption:** in RD, offer status is a deterministic function of R, so R is the *only* source of omitted variable bias. Conditioning on X to make R irrelevant removes it.
+
+**Identification.** For applicants with running variable value c:
+
+$$
+E[Y^*(1) - Y^*(0) \mid R = c] = E\{E[Y \mid X, Z = 1] - E[Y \mid X, Z = 0] \mid R = c\}
+$$
+
+With linear models E\[Y | X, Z = 0\] = X′γ₀ and E\[Y | X, Z = 1\] = X′γ₁ fitted on each side, the effect at R = c is the average of X′γ₁ − X′γ₀ among applicants at c. For applicants below the cutoff, you predict their outcome *had they been admitted* using the model fit on admitted applicants: an Oaxaca–Blinder-style reweighting (Kline 2011).
+
+**The best part: it’s testable.** Assumption 2 implies that, conditional on X, the outcome should not depend on R on either side of the cutoff (eq. 14). Regress the outcome on R and X separately below and above the cutoff; the coefficient on R should be zero. Ordinary selection-on-observables assumptions can’t be tested like this; here R works like an observed lottery number.
+
+### The application: Boston’s O’Bryant exam school
+
+O’Bryant is the least selective of Boston’s three exam schools; about 70% of applicants offered a seat take it. RD estimates at the cutoff (Figure 11), effect of an offer on 10th-grade test scores in standard deviations:
+
+Headline: at the cutoff, an O'Bryant offer has small effects for 7th-grade applicants (about 0.03 SD in math, 0.13 SD in ELA) and somewhat larger ones for 9th-grade applicants (about 0.13 and 0.18 SD).
+
+
+
+Headline from the paper's Table 6: once earlier test scores and demographics are controlled for, the running variable's remaining coefficient is essentially zero for 9th-grade applicants (about 0.002–0.005) but still clearly nonzero for 7th-grade applicants (about 0.015–0.022). Conditional independence, and so extrapolation away from the cutoff, is most credible for the 9th-grade group.
+
+
+7th-grade applicants **fail** (R still predicts outcomes after controlling for X); 9th-grade applicants **pass** (slopes small, insignificant, precise). So extrapolation is credible only for 9th-grade applicants.
+
+**Results for 9th-grade applicants below the cutoff (down to 20 ranks below):** an O’Bryant offer raises math scores by 0.156 (SE 0.039) and ELA by 0.198 (SE 0.041), similar to the effects at the cutoff. Implications:
+
+- **Against mismatch:** applicants well below the cutoff would gain, not lose.
+- **Against the “elite illusion”** (exam schools look good only because they select strong students): at least for O’Bryant, there are real gains.
+
+### Amazon translation
+
+An RD on a credit-limit or eligibility threshold tells you the effect for customers at the threshold. To evaluate lowering the threshold, you need effects for customers below it. If you have pre-period behaviour that predicts the eligibility score well, test whether the score still predicts outcomes after controlling for it on each side; if the slopes are flat, extrapolate with the Angrist–Rokkanen approach. If the test fails, as for 7th graders, say so and don’t extrapolate.
+
+### Check yourself
+
+- Why is the RD conditional independence assumption more plausible than a generic selection-on-observables assumption?
+- How is it tested, and why can’t an ordinary CIA be tested the same way?
+- Why can the method be used for 9th-grade but not 7th-grade O’Bryant applicants?
+- What do the inframarginal results imply for the mismatch hypothesis?
+
+## P1.8 Paper 1: practice questions with model answers
+
+::: {.callout-tip collapse="true" title="Q1: Walk me through how you'd run an RD from scratch, following this paper."}
+(1) Killer plot: binned outcome means by running variable, no fitted lines, bins not straddling the cutoff; same for treatment take-up and the running-variable histogram. (2) Validity: density test (McCrary if continuous, Frandsen if discrete), and RD on pre-treatment outcomes as placebos. (3) Estimate: local quadratic on each side, MSE-optimal bandwidth, uniform or triangular kernel; fuzzy designs by 2SLS with the same specification in both stages. (4) Robustness: estimates across bandwidths (like Figure 3) and polynomial orders; honest intervals if the running variable is discrete. (5) Interpret: a LATE for compliers at the cutoff; say what would be needed to extrapolate.
+:::
+
+::: {.callout-tip collapse="true" title="Q2: Why might a researcher be wrong to estimate group differences by adding only a treatment × group interaction?"}
+That specification lets effects differ by group but forces the outcome’s relationship with the running variable to be the same for both groups. If the slopes differ, the misfit contaminates the group-specific effects: interaction omitted variable bias. In Table 1, the shortcut shrinks the Black–White gap from about $9,300 to $2,500 at the 31 cutoff. Interact all running-variable terms with the group, or estimate separately by group.
+:::
+
+::: {.callout-tip collapse="true" title="Q3: You find a big jump in last year's outcome at the cutoff. What do you conclude and what do you do?"}
+Treatment can’t change the past, so units on either side differ: likely manipulation or another policy at the same cutoff. Confirm with density tests, within subgroups where incentives differ (manipulation in opposite directions can cancel when pooled). Remedies: a running variable that can’t be manipulated; DD-RD using changes, if pre-period changes show no jump (in the union example the pre-period jump went from 0.107 to −0.007, and the post-election effect from 0.011 to −0.120); or donut RD, reporting sensitivity to the radius.
+:::
+
+::: {.callout-tip collapse="true" title="Q4: The running variable takes only integer values near the cutoff. What changes?"}
+The estimate extrapolates from the nearest support points to the cutoff, so polynomial order matters (Black applicants at 50: $8,100 linear vs. $15,530 quadratic). Report several orders and Kolesár–Rothe honest intervals that bound the bias by assumed curvature. Interpret the whole body of evidence; honest intervals can be very conservative.
+:::
+
+::: {.callout-tip collapse="true" title="Q5: Eligibility depends on two scores. How do you estimate the effect?"}
+The qualification boundary has edges and corners. Near an edge, local qualification probability is 0.5; at corners it is 0.75 (qualify on either) or 0.25 (must clear both). Keep the risk sample with probability strictly between 0 and 1, and run 2SLS with qualification as the instrument, dummies for each probability value, and cutoff-specific local polynomials. Collapsing to distance from the boundary is simpler but ignores varying risk and was less stable in the scholarship example.
+:::
+
+::: {.callout-tip collapse="true" title="Q6: Leadership asks what happens if we lower the threshold by 20%. Your RD is at the current threshold. What can you say?"}
+RD gives effects at the threshold, not below it. If pre-period variables strongly predict the score, test whether the score still predicts outcomes after conditioning on them, on each side. If the slopes are flat, extrapolate by predicting treated outcomes for units below the threshold from the model fitted above it (Angrist–Rokkanen). If the test fails, say so, and propose randomizing the threshold.
+:::
+
+### One-paragraph summary to memorize
+
+Good RD starts with a picture: binned means, no fitted lines. Estimate with local quadratic regression, report across bandwidths, and treat fuzzy RD as 2SLS for a complier LATE at the cutoff. Add covariates additively for precision; if you interact treatment with a covariate, interact the running-variable controls too. Test for manipulation with density tests and placebo outcomes; if it’s there, try RD in changes or donut RD. With discrete scores, check polynomial sensitivity and honest intervals. Multiple cutoffs can be pooled for precision; multiple running variables need a local propensity score. To go beyond the cutoff, test and use a conditional independence assumption with earlier predictors of the score.
+
+## P2.1 Paper 2: the problem and the setup
+
+**Rakshit, Levis & Keele (2026), “Local effects of continuous instruments without positivity,” JRSS-B.**
+
+### The problem in one paragraph
+
+Textbook IV uses a binary instrument (offered or not). Many real instruments are **continuous**: a physician’s preference for a treatment, distance to a hospital or college, or (in their application) time to reach an operating room. 2SLS can use them, but only by imposing linearity, constant effects, and correct outcome models. Newer flexible methods drop those, but rely on **positivity**: every unit must have some chance of every instrument value given its covariates. That’s usually false. A rural patient can’t be 2 minutes from a hospital; a patient’s doctor pool may never include strongly surgery-leaning surgeons. This paper defines causal effects that need no positivity, and estimates them flexibly.
+
+### Notation
+
+Observed data O = (X, Z, A, Y): covariates X, continuous instrument Z, binary treatment A, outcome Y. Potential treatment A^z if the instrument were set to z; potential outcomes Y^a and Y^{z,a}.
+
+Three **nuisance functions** (things you must estimate but don’t care about directly):
+
+| Nuisance | Definition | Meaning |
+| --- | --- | --- |
+| μ(x, z) | E\[Y \| X = x, Z = z\] | Outcome regression |
+| λ(x, z) | E\[A \| X = x, Z = z\] | Treatment regression (first stage) |
+| π(z \| x) | Density of Z given X = x | Instrument propensity score |
+
+### Assumptions
+
+| Assumption | Statement | Plain meaning |
+| --- | --- | --- |
+| 1. Consistency | A^Z = A, Y^{Z,A} = Y^A = Y | No interference between units; observed outcomes equal potential outcomes at actual values (SUTVA) |
+| 2. Unconfoundedness | Z independent of A^z and Y^z given X | Given covariates, the instrument is as good as random |
+| 3. Exclusion | Y^{z,a} = Y^a | Z affects Y only through A |
+| 4. Monotonicity | z′ > z implies A^{z′} ≥ A^z | A higher instrument value never discourages treatment |
+| 5. Relevance | Shifting Z’s distribution changes the expected treatment rate | The intervention on Z moves some people’s treatment |
+
+Notice what’s **missing**: positivity. That’s the contribution.
+
+### Monotonicity as a threshold model
+
+For continuous Z, monotonicity is equivalent to a latent threshold: each unit has a value T such that it takes treatment if and only if Z ≥ T.
+
+- T = −∞: always-takers (treated at any instrument value).
+- T = +∞: never-takers.
+- Finite T: compliers, with some instrument value that tips them into treatment. A high T means a unit reluctant to take treatment.
+
+This is the same structure economists know from the marginal treatment effect literature (Heckman & Vytlacil; Vytlacil 2002 showed the equivalence).
+
+### Check yourself
+
+- What is positivity for a continuous instrument, and why is it implausible for distance or physician preference?
+- What are the three nuisance functions?
+- How does monotonicity translate into a threshold model, and who are the compliers?
+
+## P2.2 Paper 2: the δ-tilted LATE
+
+### Why not the obvious continuous LATE?
+
+The natural extension of LATE compares two fixed instrument values: E(Y¹ − Y⁰ | A^z > A^{z′}). Following Mauro et al. (2020), the authors list three problems: it doesn’t correspond to an intuitive policy; it is not “pathwise differentiable” (technical, but it means no flexible estimator can reach the usual √n rate); and it needs stronger assumptions, including positivity at z and z′ for everyone.
+
+### Define effects through interventions on the instrument
+
+Instead, define compliers by what would happen under a **policy that changes the instrument**. With h₁ and h₂ two instrument policies, the effect is E(Y¹ − Y⁰ | A^{h₁(Z; X)} > A^{h₂(Z; X)}). For example, “shift everyone’s instrument up by δ” (h₁ = Z + δ) vs. the status quo (h₂ = Z). But a shift can push units to impossible values (a patient 10 minutes closer to a hospital than any hospital is), which brings positivity back.
+
+### The fix: exponential tilting
+
+Tilt each unit’s instrument distribution rather than shifting it:
+
+$$
+\Pi_\delta(z \mid X) = \frac{\int_{-\infty}^{z} e^{\delta u}\, \pi(u \mid X)\, du}{\int_{-\infty}^{\infty} e^{\delta u}\, \pi(u \mid X)\, du}
+$$
+
+Intuition: multiply the original density by e^{δz} and renormalize.
+
+- δ > 0 puts more weight on high instrument values; δ < 0 on low values; δ = 0 is the status quo.
+- **Values with zero density stay at zero.** The tilted distribution never assigns probability to an instrument value a unit could not actually have. That’s why positivity is not needed (technically, the tilted distribution is absolutely continuous with respect to the original).
+- As δ grows large, mass piles up at each unit’s highest *feasible* instrument value.
+
+**From a distribution to a unit-level policy (MIVP: modified instrumental variable policy):** each unit keeps its rank but moves to the same quantile of its tilted distribution:
+
+$$
+Z_\delta = \Pi_\delta^{-1}\big(\Pi(Z \mid X) \mid X\big)
+$$
+
+A patient at the 30th percentile of their feasible travel times stays at the 30th percentile, just of a distribution tilted toward (say) shorter times.
+
+### The estimand
+
+$$
+\psi(\delta) = E\big(Y^1 - Y^0 \mid A^{Z_\delta} > A\big), \quad \delta > 0
+$$
+
+The average treatment effect for **people who would take treatment if their instrument were nudged up by the tilt, but don’t take it now**. (For δ < 0, it is the effect for people treated now who’d stop under a downward nudge.)
+
+Properties:
+
+- **Nested complier groups:** a bigger δ is a stronger nudge and brings in more reluctant units; the groups grow as δ rises.
+- As δ → ∞, the group becomes everyone who would be treated at their maximum feasible instrument but isn’t now. If there are no never-takers, ψ(δ) approaches the **average effect on the untreated**.
+- Remark 1 generalizes to comparing two tilts, ψ(δ₁, δ₂).
+- **Choosing δ:** report E(Z\_δ), the average instrument value under each tilt, so δ maps to a realistic policy (“cut average time to surgery by 15 minutes”), and report results across a range of δ.
+
+### Connection to economics
+
+This is close to Heckman & Vytlacil’s **policy-relevant treatment effects** (PRTE): effects of a policy that shifts the instrument, for the people whose behaviour the policy changes. Differences the authors stress: no strong support conditions on the treatment propensity; no need to estimate the marginal treatment effect curve first; no structural or parametric model; and no attempt to extrapolate beyond the local effect.
+
+### Check yourself
+
+- Why does a simple shift Z + δ reintroduce positivity, while an exponential tilt does not?
+- What does the quantile mapping Z\_δ do to each unit?
+- In words, who are the compliers for ψ(δ), and what happens as δ grows?
+
+## P2.3 Paper 2: identification, estimation, and theory
+
+### Identification (Proposition 1)
+
+Under Assumptions 1–5, with no positivity:
+
+$$
+\psi(\delta) = \frac{E[\gamma^Y_\delta(X)] - E[Y]}{E[\gamma^A_\delta(X)] - E[A]}, \qquad \gamma^T_\delta(X) = \frac{E[T e^{\delta Z} \mid X]}{E[e^{\delta Z} \mid X]}
+$$
+
+Read it as a **Wald ratio**: (average outcome under the tilted instrument − actual average outcome) ÷ (average treatment rate under the tilt − actual treatment rate). γ^T\_δ(X) is the expected value of T if the instrument were drawn from the tilted distribution: an e^{δZ}-weighted average. Same logic as binary LATE (reduced form ÷ first stage), but comparing “tilted world” with “actual world” instead of Z = 1 with Z = 0.
+
+Notice the formula needs only three regressions on X: of e^{δZ}, Y·e^{δZ}, and A·e^{δZ}. **No instrument density has to be estimated**, a practical advantage.
+
+### Estimation: from plug-in to doubly robust
+
+**Plug-in:** estimate the γ's and average them. With flexible ML, the plug-in inherits the ML models' bias (“first-order bias”) and generally can’t achieve √n rates.
+
+**Efficient influence function (Theorem 1).** The efficient influence function (the building block for the most precise possible estimator under a nonparametric model) is
+
+$$
+\varphi_\delta = \frac{\Theta(Y) - \psi(\delta)\,\Theta(A)}{E[\gamma^A_\delta(X) - A]}, \qquad \Theta(T) = \Big(1 - \frac{e^{\delta Z}}{\alpha_\delta(X)}\Big)\big(\gamma^T_\delta(X) - T\big)
+$$
+
+with α\_δ(X) = E\[e^{δZ} | X\]. (The paper writes Θ as a difference ξ(T; δ) − ξ(T; 0); the line above is the same thing simplified.)
+
+**Estimator (eq. 8):** ψ̂ = Σ Θ̂ᵢ(Y) / Σ Θ̂ᵢ(A), with nuisances estimated by **cross-fitting**: split into K folds, fit α, γ^Y, γ^A on other folds, compute Θ̂ on the held-out fold, pool. This is the same recipe as DML and AIPW in Days 5 and 7.
+
+### Theory (Theorem 2)
+
+The estimation error is of order
+
+$$
+\frac{1}{\sqrt{n}} + \Big\|1 - \frac{\alpha_\delta}{\hat\alpha_\delta}\Big\| \times \Big(\|\hat\gamma^Y_\delta - \gamma^Y_\delta\| + \|\hat\gamma^A_\delta - \gamma^A_\delta\|\Big)
+$$
+
+- The second term is a **product** of nuisance errors. If each converges faster than n^(−1/4) (achievable by many ML methods), the product is negligible and √n(ψ̂ − ψ) is asymptotically normal with variance E\[φ²\]: standard confidence intervals, from the sample variance of the estimated influence function.
+- **Double robustness:** consistent if either α\_δ, or the pair (γ^Y, γ^A), is estimated consistently.
+- Earlier work (Schindl et al. 2024) shows the difficulty of estimating the numerator depends on δ; the authors conjecture the same for ψ(δ). In practice, extreme tilts put heavy weight on a few units, so precision falls as δ grows.
+
+### Coding drill: the estimator on simulated data
+
+A simulation where positivity fails by construction: each unit’s feasible instrument values lie in \[X, X + 1\]. Treatment follows a threshold model, effects are larger for reluctant units, and the outcome depends nonlinearly on X. Because the tilted distribution has a closed form here, the true ψ(δ) can be computed from simulated potential outcomes. Python with numpy and scikit-learn.
+
+```{.python}
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor as GBR
+from sklearn.model_selection import KFold
+
+rng = np.random.default_rng(1)
+n, delta = 20_000, 2.0
+
+# Positivity fails: Z | X ~ Uniform(X, X + 1)
+X = rng.uniform(0, 1, n)
+Z = X + rng.uniform(0, 1, n)
+# Threshold model (monotonicity): treated iff Z >= T
+T = rng.normal(1.0 + 0.3 * X, 0.4, n)
+A = (Z >= T).astype(float)
+tau = 1.0 + 4.0 * (T - 1.0)                  # reluctant units (high T) gain more
+Y0 = 2 * np.sin(4 * X) + rng.normal(0, 1, n)
+Y = Y0 + tau * A
+
+# True delta-tilted LATE via the quantile mapping Z_delta
+u = Z - X                                    # rank within the feasible interval
+Z_delta = X + np.log(1 + u * (np.exp(delta) - 1)) / delta
+compliers = (Z_delta >= T) & (A == 0)
+true_psi = tau[compliers].mean()
+
+# Doubly robust, cross-fitted estimator
+eZ = np.exp(delta * Z)
+theta_Y, theta_A = np.zeros(n), np.zeros(n)
+Xm = X.reshape(-1, 1)
+for tr, te in KFold(5, shuffle=True, random_state=0).split(Xm):
+    alpha = GBR(max_iter=200).fit(Xm[tr], eZ[tr]).predict(Xm[te])
+    gY = GBR(max_iter=200).fit(Xm[tr], Y[tr] * eZ[tr]).predict(Xm[te]) / alpha
+    gA = GBR(max_iter=200).fit(Xm[tr], A[tr] * eZ[tr]).predict(Xm[te]) / alpha
+    w = 1 - eZ[te] / alpha
+    theta_Y[te] = w * (gY - Y[te])
+    theta_A[te] = w * (gA - A[te])
+psi_hat = theta_Y.sum() / theta_A.sum()
+phi = (theta_Y - psi_hat * theta_A) / theta_A.mean()   # influence function
+se = phi.std(ddof=1) / np.sqrt(n)
+
+# Linear 2SLS for comparison
+Xc = np.column_stack([np.ones(n), X])
+b = np.linalg.solve(np.column_stack([Xc, Z]).T @ np.column_stack([Xc, A]),
+                    np.column_stack([Xc, Z]).T @ Y)
+
+print(f"Complier share {compliers.mean():.3f}; true psi {true_psi:.3f}")
+print(f"DR estimate {psi_hat:.3f} (SE {se:.3f}); linear 2SLS {b[2]:.3f}")
+print(f"Mean instrument: actual {Z.mean():.3f}, tilted {Z_delta.mean():.3f}")
+```
+
+**Results from test runs** (true ψ varies slightly because it’s computed from each simulated sample; the gradient boosting models use random internal validation splits, so your DR estimates may differ in the second or third decimal):
+
+| Seed | True ψ(2) | DR estimate (SE) | Linear 2SLS |
+| --- | --- | --- | --- |
+| 1 | 1.341 | 1.317 (0.047) | 1.263 |
+| 2 | 1.376 | 1.395 (0.047) | 1.309 |
+| 3 | 1.389 | 1.299 (0.047) | 1.234 |
+| 42 | 1.338 | 1.247 (0.045) | 1.220 |
+
+Re-run on 29 December 2026 with scikit-learn 1.10 (change the seed in `default_rng(1)`). The DR estimates moved by up to 0.007 from the original run because the cross-fitted learners changed between library versions; the true values and 2SLS estimates did not.
+
+With seed 1, about 12% of units are compliers for the tilt, which raises the average instrument from 1.00 to 1.16. The DR estimator lands within about two standard errors of the truth in every run; linear 2SLS is consistently further off, because it targets a differently weighted average of effects and assumes the outcome is linear in X.
+
+### Check yourself
+
+- Explain Proposition 1 as a Wald ratio in words.
+- Why does the estimator not require estimating the instrument’s density?
+- What does it mean that the error has a product structure, and why does that allow ML nuisance estimators?
+- What is double robust here: which models must be right?
+
+## P2.4 Paper 2: extensions, application, and how to use it
+
+### Extensions, simulation, application (summarized from the abstract)
+
+I could read sections 1–4 in full; for sections 5–8 only the abstract and introduction were available, so this part stays at that level.
+
+- **Profiling compliers:** methods to describe who the compliers are for a given tilt (their covariate makeup), as with binary-instrument complier profiling in Day 4, §1.
+- **Sensitivity analysis for monotonicity:** a way to assess how results change if some units are defiers (a higher instrument discourages them).
+- **Simulations** evaluating the estimator’s performance.
+- **Application:** emergency general surgery for patients with cholecystitis (gallbladder inflammation), using **time to the operating room** (“TTO”) as a continuous instrument for receiving surgery. Positivity fails naturally there: some patients simply can’t be close to an operating room.
+
+### How this compares with what you know
+
+|  | Binary-instrument LATE | 2SLS with continuous Z | Marginal treatment effects / PRTE | δ-tilted LATE (this paper) |
+| --- | --- | --- | --- | --- |
+| Instrument | Binary | Continuous | Continuous | Continuous |
+| Needs positivity | Yes (both values possible) | Implicitly, via the linear model | Strong support conditions | **No** |
+| Effect heterogeneity | Allowed | Constant or weighted average | Allowed, modelled | Allowed |
+| Flexible ML for nuisances | Possible (DML) | No | Rarely | Yes, doubly robust with cross-fitting |
+| Who it’s about | Compliers of Z | Unclear weighted mix | Units at a margin; can extrapolate | Units moved by a realistic nudge to Z |
+
+### Amazon translations
+
+- **Delivery speed:** distance (or travel time) from a fulfillment center is a natural continuous instrument for receiving fast delivery, and positivity fails: a rural customer cannot be 5 km from a center. The δ-tilted LATE answers “what is the effect of fast delivery for customers who would get it if travel times were nudged down the way a new facility would nudge them, but don’t now?”, which is close to the business question about a new site. Exclusion still needs defending: distance may affect outcomes directly through local market characteristics, so condition on rich location covariates.
+- **Reviewer or agent leniency:** reviewer leniency is continuous, and some sellers can only ever be assigned to certain reviewer pools (by category or language), so positivity fails. Tilting the leniency distribution within each seller’s feasible pool defines effects for marginal sellers without assuming every seller could face every reviewer.
+- **Practical tip from the paper:** translate δ into an interpretable change, such as “average time to the operating room falls by X minutes”, by reporting the instrument’s mean under each tilt, and show results across a range of δ.
+
+### Practice questions with model answers
+
+::: {.callout-tip collapse="true" title="Q1: Why can't we just run 2SLS with distance as the instrument?"}
+We can, but 2SLS imposes linear models and gives a weighted average of heterogeneous effects with weights we don’t choose, so the estimand is hard to interpret. Flexible alternatives (local IV curves, shifts of Z) define cleaner estimands but need positivity, which fails for distance since many customers can’t be at many distances. The δ-tilted LATE defines a policy-relevant estimand within each unit’s feasible range and estimates it flexibly with valid inference.
+:::
+
+::: {.callout-tip collapse="true" title="Q2: Explain the δ-tilted LATE to a product manager."}
+Imagine a policy that makes shorter travel times somewhat more common for everyone, but only within what’s realistic for each customer. Some customers who don’t currently get fast delivery would start getting it. ψ(δ) is the average effect of fast delivery for exactly those customers. A bigger δ is a stronger policy and brings in more reluctant customers.
+:::
+
+::: {.callout-tip collapse="true" title="Q3: What makes the estimator doubly robust, and why cross-fit?"}
+The estimation error depends on the product of two errors: the error in α (the average of e^{δZ} given X) and the errors in the γ functions (tilted averages of Y and A). If either side is right, the product vanishes, so the estimator stays consistent; if both converge at n^(−1/4), it is √n-normal with variance from the influence function. Cross-fitting (estimating nuisances on other folds) keeps flexible ML models from overfitting into the estimate, as in DML.
+:::
+
+::: {.callout-tip collapse="true" title="Q4: Which assumptions still have to hold, and which would you worry about most?"}
+Unconfoundedness of the instrument given X, exclusion, monotonicity, consistency (no interference), and relevance. For distance or travel time, exclusion is usually the biggest worry (location affects outcomes through other channels), followed by unconfoundedness (where people live is chosen). Positivity is no longer needed. The paper provides a sensitivity analysis for monotonicity.
+:::
+
+## More recent papers for your notes
+
+Beyond the two deep dives above, these recent papers sharpen the IV material. Summaries are in my own words from abstracts and published descriptions.
+
+### 1. Keane & Neal (2024), “A Practical Guide to Weak Instruments”
+
+- **Source:** *Annual Review of Economics* 16: 185–212. [EconPapers page](https://econpapers.repec.org/RePEc:anr:reveco:v:16:y:2024:p:185-212) · free working-paper version: [UNSW PDF](http://research.economics.unsw.edu.au/RePEc/papers/2021-05d.pdf)
+- **What it is:** a survey aimed at applied researchers. Its focus is the size distortion of 2SLS t-tests with weak instruments; examining IV papers in the *American Economic Review* from 2011 to 2023, it finds that switching to the Anderson–Rubin test often reverses t-test conclusions.
+- **Why it matters:** backs up the Day 4 advice that F > 10 isn’t enough, with evidence from top-journal practice.
+- **Note prompts:** Why does 2SLS have low power when the true effect is opposite in sign to the OLS bias? What do they recommend reporting instead of a t-test?
+
+### 2. “Correct (and Incorrect) Inference with a Single Instrumental Variable: Practical Takeaways from the Weak Instruments Literature” (2026)
+
+- **Source:** *Journal of Economic Perspectives* 40(3): 193–212. [AEA page](https://www.aeaweb.org/doi/10.1257/jep.20251464)
+- **What it is:** an accessible introduction to weak instruments in the common just-identified case (one instrument, one endogenous variable), explaining practical robust methods, Anderson–Rubin and tF, that give valid confidence intervals whatever the instrument’s strength, plus a list of do’s and don’ts.
+- **Why it matters:** the most interview-ready summary of how to do inference with one instrument, which is the typical Amazon setting (one encouragement, one cost shock).
+- **Note prompts:** Write the AR test in one line. How does tF adjust the critical value? Which popular practice does the paper warn against?
+
+### 3. Angrist & Kolesár (2024), “One Instrument to Rule Them All: The Bias and Coverage of Just-ID IV”
+
+- **Source:** *Journal of Econometrics* 240(2).
+- **What it is:** argues that in the just-identified case, the bias and coverage problems of 2SLS are less severe than the weak-instruments literature suggests for realistic first-stage strength and endogeneity.
+- **Why it matters:** a counterpoint to papers 1–2; reading both sides lets you discuss the debate rather than recite one rule.
+- **Note prompts:** Under what conditions do the authors find just-ID IV well behaved? Where do they agree and disagree with Keane & Neal?
+
+### 4. Lee, McCrary, Moreira & Porter (2022), “Valid t-Ratio Inference for IV”
+
+- **Source:** *American Economic Review* 112(10): 3260–3290 (covered in Section 2 of this lesson).
+- **Note prompt:** after reading papers 1–3, write a one-paragraph protocol for weak-instrument inference you would follow at work.
+
+## Roth & Hull explanations
+
+**Source:** Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull: [Ch. 7, Instrumental Variables](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter7/Chapter7_v1_handout.pdf) · [Ch. 8, Regression Discontinuity](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter8/Chapter8_v1_handout.pdf) · [Ch. 9, Bonus Applications (examiner designs)](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter9/Chapter9_v1_handout.pdf). MIT License; summarized in my own words.
+
+### IV 1. IV as a “local experiment”
+
+The framing: you can’t randomize the treatment, but sometimes something random shifts *who takes it up*. IV uses that experiment to learn the effect for the people it moves (compliers). Their running example is the Oregon Health Insurance Experiment, where a lottery decided who could apply for Medicaid.
+
+### IV 2. The LATE theorem in two sentences
+
+- **Numerator** (effect of winning the lottery on the outcome): by exclusion, always-takers and never-takers contribute nothing, and there are no defiers, so it equals LATE × share of compliers.
+- **Denominator** (effect of winning on enrollment): it equals the share of compliers.
+
+Divide, and the complier share cancels. This is the clearest way to explain the Wald estimator aloud.
+
+### IV 3. Exclusion failures you’d never think of
+
+The slides’ example: if some always-takers would have enrolled in Medicaid anyway but *later* without winning, winning shortens their wait. If waiting affects health, the lottery affects outcomes without changing enrollment status, which violates exclusion. The lesson for interviews: check whether the instrument changes the *timing, intensity or quality* of treatment for people whose status it doesn’t change.
+
+### IV 4. Evaluate all four assumptions, every time
+
+The slides apply the same checklist to each classic instrument:
+
+| Instrument | Relevance | Independence | Exclusion | Monotonicity |
+| --- | --- | --- | --- | --- |
+| Quarter of birth for schooling (Angrist & Krueger 1991) | Strong (t-statistic of 12) | Plausible if parents can’t time births | Doubtful: being older in class may affect learning directly | Fails if some schools use a September cutoff |
+| Fox News channel position for voting (Martin & Yurukoglu 2017) | Earlier position raises viewing | Most tenuous: lineups might reflect demand | Fairly plausible | Could fail via proximity to other popular channels |
+
+**A validation idea worth stealing (Martin & Yurukoglu):** channel position predicts viewing for cable households but not for satellite households, whose channel order differs. A placebo group where the instrument *shouldn’t* work is powerful evidence. Amazon analogue: if fulfillment-center distance is your instrument for delivery speed, show it doesn’t predict outcomes for digital orders that aren’t shipped.
+
+### IV 5. Weak instruments, intuitively
+
+- The IV estimate is reduced form ÷ first stage. When the first stage is near zero relative to its noise, dividing by it blows up the estimate and makes the normal approximation unreliable.
+- Their Monte Carlo, with zero true effect: with a strong first stage (t ≈ 22) 2SLS is centered correctly; with a very weak one (t ≈ 0.3) it is badly off.
+- **Many instruments overfit the first stage.** In the extreme, giving each observation its own instrument predicts treatment perfectly, so 2SLS equals OLS. That’s why Angrist & Krueger’s hundreds of interacted instruments produced estimates that Bound et al. (1995) replicated with randomly generated instruments.
+- Remedies: split-sample or jackknife IV, Anderson–Rubin confidence sets, a bigger sample, controls that predict treatment, or a better instrument.
+
+### RD 1. Two ways continuity fails
+
+- **Confounders that jump at the cutoff:** state borders change many policies at once (Holmes 1998 compared manufacturing on either side of borders between states with and without right-to-work laws).
+- **Manipulation:** New York’s Regents exams show far too many students just above the passing scores, likely because graders bumped students over. If better students are the ones bumped, those just above and below differ.
+
+### RD 2. Polynomials, local linear, and trusting your eyes
+
+High-order global polynomials overfit, especially at the boundary where RD estimates live; the slides show a fitted “discontinuity” that isn’t really there. The practical default is local regression near the cutoff with a data-driven bandwidth. Their rule matches Paper 1’s: **the most convincing RDs are obvious from the plot and need no fancy econometrics.** (Paper 1 above now prefers local quadratic with an MSE-optimal bandwidth; know both positions.)
+
+### RD 3. Examples that map to Amazon
+
+| Study | Running variable | Lesson |
+| --- | --- | --- |
+| Health insurance in Georgia (the country), 2006 | Household poverty score from 80 variables; insurance below a threshold | Administrative scores create clean RDs |
+| Dell & Querubin (2017), Vietnam bombing | An algorithm’s continuous risk score, **rounded** to an integer before decisions | Rounding of an algorithmic score creates a discontinuity |
+| Bleemer & Mehta (2022), economics major | Intro-course GPA; below 2.8 admitted only at department discretion | Fuzzy RD: crossing changes the probability of treatment |
+| Zimmerman (2009), Florida International University | GPA cutoff for admission at the least selective state university | The effect depends on the alternative (community college), so interpret against the counterfactual |
+
+**Dell & Querubin is the key Amazon analogy:** many platform decisions apply thresholds to model scores (fraud flags, eligibility, ranking cutoffs). If a continuous score is rounded or thresholded, units just on either side are comparable, provided nobody can manipulate the score and nothing else changes at the threshold. Always check balance on pre-decision characteristics, as Dell & Querubin do.
+
+**Fuzzy RD assumptions, in their list:** continuity (including of complier, always-taker and never-taker shares), exclusion, relevance, and *local* monotonicity at the cutoff.
+
+### Examiner (judge) designs
+
+Aizer & Doyle study juvenile incarceration in Chicago, where cases within a neighborhood-and-crime-type “calendar” are effectively rotated across judges.
+
+- **Instrument:** the judge’s leniency, measured as the incarceration rate among the judge’s *other* cases (leaving out the current case to avoid mechanical correlation).
+- **Specification:** first and second stages include calendar fixed effects, since randomization only holds within calendar.
+- **Assumption checks:** balance of defendant characteristics across judges; exclusion may fail if judges also set sentence length or probation terms; monotonicity may fail if a judge is strict on violent crime but lenient on drug crime.
+- **Contrast:** Bhuller et al. (2020) use random judge assignment in Norway and find incarceration *reduces* reoffending, with effects persisting well after release; they point to Norway’s focus on rehabilitation and job training. The same design can give opposite answers in different institutions, so the LATE is specific to its context.
+
+**Amazon translation:** any process where cases are assigned quasi-randomly to decision-makers who differ in strictness (seller appeals, fraud reviews, customer-service escalations) supports an examiner design. Build leave-one-out leniency, control for the assignment pool, show balance, and discuss exclusion and monotonicity explicitly (Section 2 of this lesson).
+
+## References
+- Abadie, A. (2003). Semiparametric instrumental variable estimation of treatment response models. *Journal of Econometrics*, 113(2), 231–263.
+- Adão, R., Kolesár, M., & Morales, E. (2019). Shift-share designs: Theory and inference. *Quarterly Journal of Economics*, 134(4), 1949–2010.
+- Angrist, J. D. (1998). Estimating the labor market impact of voluntary military service using Social Security data on military applicants. *Econometrica*, 66(2), 249–288.
+- Angrist, J. D., Graddy, K., & Imbens, G. W. (2000). The interpretation of instrumental variables estimators in simultaneous equations models with an application to the demand for fish. *Review of Economic Studies*, 67(3), 499–527.
+- Angrist, J. D., & Hull, P. (2023). Instrumental variables methods reconcile intention-to-screen effects across pragmatic cancer screening trials. *Proceedings of the National Academy of Sciences*, 120(51), e2311556120.
+- Angrist, J. D., & Imbens, G. W. (1995). Two-stage least squares estimation of average causal effects in models with variable treatment intensity. *Journal of the American Statistical Association*, 90(430), 431–442.
+- Ashenfelter, O., & Krueger, A. B. (1994). Estimates of the economic return to schooling from a new sample of twins. *American Economic Review*, 84(5), 1157–1173.
+- Autor, D. H., Dorn, D., & Hanson, G. H. (2013). The China syndrome: Local labor market effects of import competition in the United States. *American Economic Review*, 103(6), 2121–2168.
+- Blandhol, C., Bonney, J., Mogstad, M., & Torgovitsky, A. (2022). When is TSLS actually LATE? NBER Working Paper 29709.
+- Borusyak, K., & Hull, P. (2023). Nonrandom exposure to exogenous shocks. *Econometrica*, 91(6), 2155–2185.
+- Borusyak, K., Hull, P., & Jaravel, X. (2022). Quasi-experimental shift-share research designs. *Review of Economic Studies*, 89(1), 181–213.
+- Frandsen, B., Lefgren, L., & Leslie, E. (2023). Judging judge fixed effects. *American Economic Review*, 113(1), 253–277.
+- Goldsmith-Pinkham, P., Sorkin, I., & Swift, H. (2020). Bartik instruments: What, when, why, and how. *American Economic Review*, 110(8), 2586–2624.
+- Hull, P. *Applied Econometrics II* slides, Chapters 6–9 (Brown University, 2026), and *A Crash Course in Design-Based Econometrics* (2025). Summarized in our own words.
+- Kolesár, M. (2013). Estimation in an instrumental variables model with treatment effect heterogeneity. Working paper.
+- Mogstad, M., Torgovitsky, A., & Walters, C. R. (2021). The causal interpretation of two-stage least squares with multiple instrumental variables. *American Economic Review*, 111(11), 3663–3698.
+
+- Abadie, A., Angrist, J. D., Frandsen, B., & Pischke, J.-S. (2026). Doing regression discontinuity designs. NBER Working Paper 36203. (Copyrighted; explained here in our own words with headline numbers only.)
+- Angrist, J. D., & Kolesár, M. (2024). One instrument to rule them all: The bias and coverage of just-ID IV. *Journal of Econometrics*, 240(2), 105398.
+- Angrist, J. D., & Krueger, A. B. (1991). Does compulsory school attendance affect schooling and earnings? *Quarterly Journal of Economics*, 106(4), 979–1014.
+- Angrist, J. D., & Rokkanen, M. (2015). Wanna get away? Regression discontinuity estimation of exam school effects away from the cutoff. *Journal of the American Statistical Association*, 110(512), 1331–1344.
+- Bhuller, M., Dahl, G. B., Løken, K. V., & Mogstad, M. (2020). Incarceration, recidivism, and employment. *Journal of Political Economy*, 128(4), 1269–1324.
+- Bleemer, Z., & Mehta, A. (2022). Will studying economics make you rich? A regression discontinuity analysis of the returns to college major. *American Economic Journal: Applied Economics*, 14(2), 1–22.
+- Bound, J., Jaeger, D. A., & Baker, R. M. (1995). Problems with instrumental variables estimation when the correlation between the instruments and the endogenous explanatory variable is weak. *Journal of the American Statistical Association*, 90(430), 443–450.
+- Calonico, S., Cattaneo, M. D., & Titiunik, R. (2014). Robust nonparametric confidence intervals for regression-discontinuity designs. *Econometrica*, 82(6), 2295–2326.
+- Calonico, S., Cattaneo, M. D., Farrell, M. H., & Titiunik, R. (2019). Regression discontinuity designs using covariates. *Review of Economics and Statistics*, 101(3), 442–451.
+- Dell, M., & Querubin, P. (2018). Nation building through foreign intervention: Evidence from discontinuities in military strategies. *Quarterly Journal of Economics*, 133(2), 701–764.
+- Frandsen, B. R. (2017). Party bias in union representation elections: Testing for manipulation in the regression discontinuity design when the running variable is discrete. *Advances in Econometrics*, 38, 281–315.
+- Gelman, A., & Imbens, G. (2019). Why high-order polynomials should not be used in regression discontinuity designs. *Journal of Business & Economic Statistics*, 37(3), 447–456.
+- Imbens, G. W., & Angrist, J. D. (1994). Identification and estimation of local average treatment effects. *Econometrica*, 62(2), 467–475.
+- Keane, M., & Neal, T. (2024). A practical guide to weak instruments. *Annual Review of Economics*, 16, 185–212.
+- Kleven, H. J. (2016). Bunching. *Annual Review of Economics*, 8, 435–464.
+- Kolesár, M., & Rothe, C. (2018). Inference in regression discontinuity designs with a discrete running variable. *American Economic Review*, 108(8), 2277–2304.
+- Lee, D. S., McCrary, J., Moreira, M. J., & Porter, J. (2022). Valid t-ratio inference for IV. *American Economic Review*, 112(10), 3260–3290.
+- Martin, G. J., & Yurukoglu, A. (2017). Bias in cable news: Persuasion and polarization. *American Economic Review*, 107(9), 2565–2599.
+- McCrary, J. (2008). Manipulation of the running variable in the regression discontinuity design: A density test. *Journal of Econometrics*, 142(2), 698–714.
+- Rakshit, P., Levis, A., & Keele, L. (2026). Local effects of continuous instruments without positivity. *Journal of the Royal Statistical Society: Series B* (open access, CC BY).
+- Zimmerman, S. D. (2014). The returns to college admission for academically marginal students. *Journal of Labor Economics*, 32(4), 711–754.
+- Correct (and incorrect) inference with a single instrumental variable: Practical takeaways from the weak instruments literature (2026). *Journal of Economic Perspectives*, 40(3), 193–212.
+- Roth, J., with Hull, P. *Econ 1630* lecture slides on IV and RD, Brown University. [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github) (MIT License).
+- Other works cited in passing in this chapter (Abdulkadıroğlu et al., 2022; Angrist, 1994; Barreca et al., 2011; Ghosh, Imbens & Wager, 2026; Graetz & Nordin, 2026; Greenberg et al., 2022; Kline, 2011; Kolesár, 2026; Mauro et al., 2020; Noack & Rothe, 2023; Schindl et al., 2024) are cited as they appear in the paper deep dives; check the full references in those papers.

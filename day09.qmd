@@ -1,0 +1,351 @@
+---
+title: "Day 9 — Coding and business cases"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day09_sql_drill.py`](code/day09_sql_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained. Day 9 turns knowledge into performance: writing correct SQL under time pressure, interpreting output aloud, and running an open-ended business case from question to recommendation. Budget 5–6 hours, mostly practising aloud.
+
+## 1. SQL patterns for economists
+
+SQL rounds test whether you can get correct numbers out of messy tables quickly, and whether you notice the traps that silently produce wrong answers. Ten patterns cover most questions.
+
+### The patterns
+
+| Pattern | Typical question | Core tool |
+| --- | --- | --- |
+| Aggregation with filters | Revenue by category last quarter | GROUP BY, WHERE vs. HAVING |
+| Conditional aggregation | Share of orders that were Prime | SUM(CASE WHEN ... THEN 1 ELSE 0 END) / COUNT(\*) |
+| Left join with zeros | Orders per customer including non-buyers | LEFT JOIN, COUNT(o.order\_id) not COUNT(\*) |
+| Nth event per entity | Days between first and second order | ROW\_NUMBER() OVER (PARTITION BY ... ORDER BY ...) |
+| Top-k within groups | Top 3 products per category | RANK() or ROW\_NUMBER() in a subquery |
+| Previous / next value | Days since previous order | LAG(), LEAD() |
+| Running and rolling totals | 7-day rolling revenue | SUM() / AVG() OVER (ORDER BY ... ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) |
+| Cohorts and retention | Share of each signup cohort active in month k | Cohort CTE + activity CTE + join |
+| Deduplication | Latest record per customer | ROW\_NUMBER() ... WHERE rn = 1 |
+| Funnels | Visit → cart → purchase conversion | Conditional aggregation per user, then averages |
+
+### Traps interviewers watch for
+
+- **Join fan-out:** joining orders to a table with several rows per customer (addresses, sessions) multiplies rows and inflates sums. Aggregate before joining, or check row counts.
+- **COUNT(\*) after a LEFT JOIN** counts customers with no orders as 1. Use COUNT(o.order\_id).
+- **Filtering a LEFT JOIN in WHERE** (WHERE o.order\_date > ...) turns it into an inner join and drops non-buyers. Put the condition in the ON clause.
+- **Integer division:** 3 / 4 = 0 in some engines. Multiply by 1.0.
+- **NULL handling:** NULL = NULL is not true; AVG ignores NULLs (which may or may not be what you want); use COALESCE deliberately.
+- **Rolling windows with missing days:** ROWS BETWEEN 6 PRECEDING counts rows, not days. If some days have no orders, join to a calendar table first or use a RANGE window on dates where supported.
+- **Ties:** ROW\_NUMBER picks arbitrarily among ties; RANK keeps ties (can return more than k rows); DENSE\_RANK doesn’t skip ranks. Say which you want and why.
+- **Time zones and dates:** order timestamps in UTC vs. local business days.
+
+### How to work in the interview
+
+1. Restate the question and the grain of the output (one row per what?).
+2. Ask about table grain and keys (“Is orders one row per order or per item?”).
+3. Write CTEs step by step, each with a clear name; it’s easier to read and debug than nested subqueries.
+4. Sanity-check aloud: expected row count, a rough expected value, edge cases (customers with one order, zero orders, ties).
+5. Mention performance only if asked (filter early, avoid unnecessary DISTINCT, index join keys).
+
+The coding drill (Section 7) builds a small e-commerce database in SQLite inside Python and runs five verified queries covering these patterns.
+
+## 2. Reading regression output and analysis hygiene
+
+Interviewers often hand you a regression table or ask you to interpret code output in five minutes. The skill is translating coefficients into business meaning while flagging what the table can’t tell you.
+
+### Interpreting coefficients correctly
+
+| Specification | Coefficient β means | Example |
+| --- | --- | --- |
+| y on x (levels) | Change in y per unit of x | +$3.20 spend per extra session |
+| log(y) on x | About 100β% change in y per unit of x (exactly 100(e^β − 1)% for the geometric mean; for the mean of y only if log errors don't depend on x) | β = 0.05: about 5% more spend per session |
+| y on log(x) | Change in y for a 1% change in x is β/100 | β = 40: +$0.40 per 1% more sessions |
+| log(y) on log(x) | Elasticity: % change in y per 1% change in x | β = −1.8: own-price elasticity |
+| Binary treatment, log(y) | 100(e^β − 1)% effect | β = 0.10 → 10.5% |
+| Interaction D × X | How the effect of D changes per unit of X; main effect of D is at X = 0 | Center X so the main effect is at the mean |
+| Linear probability model | Change in probability (percentage points) | β = 0.02: +2 points |
+
+**Coefficients are partial, and signs can flip.** By Frisch–Waugh–Lovell, a coefficient is the slope on the part of the regressor not explained by the other regressors. Across Texas counties, regress Biden's 2020 vote share on Clinton's 2016 and Obama's 2012 shares, and Obama's coefficient is negative (about −0.56) although the shares are strongly positively correlated: holding Clinton's share fixed, a higher Obama share means a county was trending *away* from Democrats. The same happens with this year's spend regressed on spend one and two years ago: a negative coefficient on the older lag is a growth-trend signal, not "past spending hurts". And a control that nearly duplicates the treatment destroys precision, since $\operatorname{Var}(\hat\beta) = \sigma^2 / \sum_i \tilde x_i^2$ depends only on the residualized treatment's variance.
+
+### Questions to ask of any regression table
+
+1. **What is the identifying variation?** With unit and time fixed effects, the coefficient uses within-unit changes over time relative to other units. Is that variation plausibly exogenous?
+2. **How are standard errors computed?** Robust? Clustered at the right level (treatment assignment)? Default OLS errors with panel data are usually wrong.
+3. **Economic vs. statistical significance.** A significant 0.1% effect may be irrelevant; an insignificant 5% effect with a wide interval may be worth testing further. Report the confidence interval in business units.
+4. **R² is not a validity measure.** A causal estimate can be correct with R² = 0.02; a high R² can come from controls that are bad controls.
+5. **What changed across columns?** If adding a control moves the coefficient a lot, discuss why (Oster-style reasoning, Day 1 and Day 5).
+6. **Sample:** who is in it, who was dropped (missing data, filters), and does that create selection?
+
+### Analysis hygiene checklist (Python or R)
+
+- Check grain and duplicates before anything (one row per what?).
+- Look at distributions: heavy tails, zeros, impossible values, outliers driven by data errors.
+- Write the estimand and the identifying assumption in a comment at the top of the notebook.
+- Pre-specify primary outcomes and analysis before looking at results (especially in experiments).
+- Plot before modelling: raw means by group over time is the best first DiD check.
+- Use robust or clustered standard errors by default; say why.
+- Make results reproducible: seeds, versioned queries, a single script from data to table.
+
+### Example: interpret aloud in two minutes
+
+(One flag first: log(weekly orders) silently drops customer-weeks with zero orders, conditioning on the outcome; with many zeros, PPML or separate extensive and intensive margins are better, Day 8 Section 4b.) Regression: log(weekly orders) on a delivery-speed-promise indicator with customer and week fixed effects, clustered by region; coefficient 0.031, SE 0.012, 1.2 million customer-weeks.
+
+“Customers shown the faster promise placed about 3.1% more orders per week, with a 95% interval of roughly 0.7% to 5.5%. Because of customer and week fixed effects, the effect is identified from changes within customers over time relative to others in the same week, so the key assumption is that the timing of promise changes wasn’t related to customers’ order trends. I’d want to know how the promise was assigned; if it rolled out by region, clustering by region is right, but with few regions I’d use a wild bootstrap.”
+
+## 3. A framework for open-ended business cases
+
+Case questions reward structure, clear assumptions, and a recommendation, more than any single technique. Use the same seven steps every time so you never freeze.
+
+### The seven steps
+
+1. **Clarify the decision.** “What will we do differently depending on the answer?” This determines the estimand and the precision needed. Ask one or two clarifying questions, then state your assumptions and move on.
+2. **Define success metrics.** One primary metric tied to long-run value (contribution margin, retention, customer lifetime value), plus guardrails (customer experience, seller health, costs).
+3. **Draw the mechanism.** A quick causal story or DAG: what does the intervention change, through what channels, for whom? This surfaces confounders, spillovers, and the right unit of analysis.
+4. **Choose the design.** Experiment if feasible (and at what unit); otherwise the best quasi-experimental design from the data available: DiD for rollouts, RD for thresholds, IV for encouragements or cost shocks, synthetic control for single units, selection on observables as a last resort.
+5. **State assumptions and threats.** For the chosen design, the one or two assumptions that matter most and how you’d check them.
+6. **Size it.** Back-of-envelope estimate of the stakes and of the effect you could detect (power).
+7. **Recommend.** A decision with its expected value, uncertainty, and what would change your mind. End with next steps.
+
+### Back-of-envelope sizing
+
+Interviewers want structured approximations, not precise facts. State assumptions as round numbers and flag which ones matter most.
+
+**Example: “How much revenue would a 1-day faster delivery promise add?”**
+
+- Customers affected: suppose 100 million active customers, 50% in areas where the faster promise is feasible: 50 million.
+- Baseline annual spend per customer: assume $1,000, so $50 billion in affected spend.
+- Plausible effect: from experiments on similar changes, assume a 1–3% increase in spend.
+- Revenue impact: $0.5–1.5 billion per year, before costs.
+- Costs: incremental logistics cost per package × additional packages; the decision depends on margin, not revenue.
+- The most uncertain assumption is the effect size; that’s what an experiment should pin down.
+
+**Sizing an experiment’s power** quickly: n per arm ≈ 16σ²/δ² (Day 2). For revenue with a coefficient of variation of 2 (σ = 2 × mean), detecting a 1% lift needs about 16 × 4 / 0.0001 = 640,000 customers per arm.
+
+### Habits that score well
+
+- Think aloud, but signpost: “Three parts: metrics, design, then risks.”
+- Commit to a recommendation even under uncertainty, and say what evidence would reverse it.
+- Translate everything into the business’s units: dollars, customers, days.
+- Name trade-offs (customer vs. seller, short-run vs. long-run, precision vs. speed).
+- If you realize a better approach mid-answer, say so explicitly; interviewers value self-correction.
+
+## 4. Five worked business cases
+
+Practise each aloud in 20–30 minutes before reading the outline answer. Each follows the seven steps from Section 3.
+
+::: {.callout-tip collapse="true" title="Case 1: What is the causal value of a Prime membership to Amazon over a customer's lifetime?"}
+**Decision:** pricing Prime and how much to spend acquiring members. **Metric:** incremental lifetime contribution margin (spending effect × margin + fee − cost of benefits such as shipping and video). **Mechanism:** more frequent purchases, broader categories, shifting purchases from competitors, retention. **Design:** randomized free-trial offers as an instrument (LATE for trial-induced joiners, the marginal members acquisition targets); event-study DiD around join dates vs. not-yet-joiners for the ATT; surrogate index for lifetime effects from 3–6 month outcomes. **Threats:** selection on gains (ATT > effect for marginal joiners); anticipation (customers join before a big purchase); spillovers to household members. **Sizing:** per-member incremental spend × margin × expected membership duration, discounted. **Recommendation:** value acquisition using the LATE for marginal joiners, not the ATT, and refresh with periodic randomized trial offers.
+:::
+
+::: {.callout-tip collapse="true" title="Case 2: Should Amazon lower the free-shipping order threshold?"}
+**Decision:** threshold level. **Metric:** contribution margin per customer (orders × basket margin − shipping cost), guardrails on order frequency and customer satisfaction. **Mechanism:** lower threshold raises conversion for small baskets but reduces basket-building (customers adding items to qualify) and raises shipping cost per order. **Design:** randomize the threshold across customers or regions (cleanest); observational RD at the current threshold is contaminated by bunching (Day 4). Bunching analysis at the current threshold tells how many customers adjust baskets. **Threats:** long-run habit changes; interaction with Prime (members unaffected). **Recommendation:** run a randomized test with 2–3 threshold levels long enough to capture order-frequency changes; choose the level maximizing margin per customer.
+:::
+
+::: {.callout-tip collapse="true" title="Case 3: Did a wage increase at fulfilment centers reduce employee turnover? No experiment was run."}
+**Decision:** whether to extend the increase. **Metric:** monthly separation rate; secondary: hiring costs, productivity, safety, absenteeism. **Design:** if the increase rolled out at different times or only in some regions, staggered DiD with heterogeneity-robust estimators (Day 3); if it applied above a tenure or pay-grade threshold, RD; if one region only, synthetic control. **Threats:** increases targeted at high-turnover sites (mean reversion); local labour market shocks (control with local unemployment or competitor wage data); composition changes as new hires differ. **Sizing:** turnover reduction × replacement cost per hire vs. wage bill increase. **Recommendation:** compute the net cost per avoided separation and compare with the cost of hiring and training.
+:::
+
+::: {.callout-tip collapse="true" title="Case 4: A new search ranking raised clicks but lowered purchases. What do you do?"}
+**Diagnosis:** clicks are a poor proxy; the ranking may surface eye-catching but less relevant items, causing more browsing and fewer purchases. Check SRM and guardrails, then decompose: purchases per search, time to purchase, add-to-cart rate, returns, and segment by query type (navigational vs. exploratory). **Metric choice:** the decision metric should be purchases or margin per search (OEC), not clicks. **Next steps:** don’t launch; investigate which query types drive the drop; consider whether it helps discovery for some queries (heterogeneity analysis); iterate and re-test with the purchase-based OEC. **Lesson:** align experiment metrics with long-run value.
+:::
+
+::: {.callout-tip collapse="true" title="Case 5: Estimate how much faster delivery increases customer spending."}
+**Estimand:** effect of delivery speed (days) on spending; dose-response, not just binary. **Designs:** randomized delivery promises (switchback by region because of capacity, Day 2); geographic RD at delivery zone boundaries; IV using exogenous variation in delivery times (new fulfilment center openings, weather disruptions at hubs); DiD around facility openings. **Threats:** faster areas differ (urban); delivery speed correlates with product type; capacity spillovers. **Interpretation:** short-run vs. long-run (customers learn), intensive vs. extensive margins. **Recommendation:** combine an experimental short-run estimate with a facility-opening DiD for long-run effects; feed the elasticity of spend with respect to delivery days into network investment decisions.
+:::
+
+## 5. Metrics and communicating results the Amazon way
+
+A correct estimate that nobody acts on has no value. Amazon has unusually explicit conventions for how numbers are chosen, organized, and written up, and interviewers listen for whether you already think in them.
+
+### Theory: from one metric to a metric system
+
+**Overall evaluation criterion (OEC).** One pre-registered metric that a test is judged on, chosen because it moves in the short run *and* predicts long-run value (Kohavi, Tang & Xu, 2020). Good OECs are per-randomized-unit (revenue per visitor, not average order value among buyers, Day 1 Section 5), sensitive enough to detect a business-relevant effect in weeks (Day 2), and hard to game. A click-through rate fails the last test: a page can raise clicks while lowering purchases (Case 4 above).
+
+**Guardrails.** Metrics that must not get worse: latency, returns, contacts with customer service, delivery-promise accuracy, seller fees. A guardrail breach blocks a launch even when the OEC improves. Keep the list short; a long list becomes a multiple-testing problem (Day 2 Section 3).
+
+**Input vs. output metrics.** Amazon's operating model distinguishes *controllable input metrics* (selection, in-stock rate, delivery speed, price competitiveness) from *output metrics* (revenue, free cash flow) that teams cannot move directly (Bryar & Carr, 2021). Teams are held to inputs; outputs are what the inputs are supposed to cause. The economist's job is to make that "supposed to" a measured causal link.
+
+**Metric trees.** Decompose an output into the inputs that drive it, multiplicatively where possible:
+
+$$
+\text{Revenue} = \text{Visitors} \times \text{Conversion} \times \text{Orders per buyer} \times \text{Items per order} \times \text{Price per item}
+$$
+
+Taking logs makes the decomposition additive, so a 3% revenue change splits into contributions from each node. Two cautions. First, the tree is an accounting identity, not a causal model: a treatment that raises conversion can lower items per order through composition (new, smaller buyers), so nodes are not independent levers. Second, use the tree to *locate* a change, then use a design (experiment, DiD) to *explain* it.
+
+**Writing it up.** Amazon replaces slide decks with narrative memos, typically six pages, read silently at the start of the meeting, and plans new products by "working backwards" from a mock press release and FAQ (PR/FAQ) (Bryar & Carr, 2021). For an economist this means:
+
+| Memo element | What it contains | Common mistake |
+| --- | --- | --- |
+| Bottom line up front | The recommendation and its expected value in dollars or customers, with an interval | Opening with methods |
+| The question and the decision | What will be done differently depending on the answer | Answering a more interesting question than the one asked |
+| Evidence | Design, estimand, headline estimate, one figure | A table of 40 coefficients |
+| What could make this wrong | The one or two assumptions that matter and how they were checked | Listing every conceivable threat |
+| Next steps | Launch plan, holdout, what to monitor, when to revisit | No owner or date |
+| Appendix | Robustness, power, data definitions | Putting the main result here |
+
+Write numbers in the business's units ("about 1.2 million more orders a year, 90% interval 0.4 to 2.0 million"), and state uncertainty as a range a reader can act on, not as a p-value.
+
+### Applied: a metric tree for a slowdown
+
+Weekly grocery revenue is down 4% year on year. Leadership asks why.
+
+1. Decompose: visitors −1%, conversion −3%, orders per buyer 0%, items per order −1%, price per item +1%. In logs these sum to about −4%, so conversion is the main node.
+2. Drill into conversion: by device, region, new vs. returning, and in-stock status. Suppose the drop is concentrated in sessions that hit an out-of-stock item, and the in-stock rate (an input metric) fell from 96% to 92% after a supplier change.
+3. That is a hypothesis, not a causal estimate. Test it with variation in stockouts that is plausibly unrelated to demand: for example a DiD comparing items affected by the supplier change with similar unaffected items, or the timing of the change across warehouses.
+4. Write it up: "Grocery revenue is down 4%; about three-quarters is lower conversion, concentrated in sessions with stockouts after the March supplier change. Restoring in-stock rates to 96% would recover an estimated $X million a year (range ...). Recommendation: dual-source the 50 highest-velocity items; revisit in six weeks."
+
+**How to say it:** "I'd use the metric tree to find where the change sits, then a design to establish why. In the write-up I'd lead with the decision and the dollar impact with a range, put the one assumption that matters in plain words, and keep the methods in an appendix."
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Write SQL for the share of customers who placed a second order within 30 days of their first. What edge cases do you check?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Rank each customer's orders with ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, order_id), self-join rank 1 to rank 2, and compute the gap with a date difference; the numerator is customers with a gap of at most 30 days. The denominator matters: all customers with a first order, and only those whose first order is at least 30 days before the data end (otherwise recent buyers are right-censored and the rate is biased down). Edge cases: two orders on the same day (break ties by order_id, and decide whether a same-day second order counts), cancelled or returned orders (filter by status), customers with one order (they belong in the denominator, so use a LEFT JOIN from first orders), and time zones for order dates.
+:::
+
+**Q2 (medium).** A query reports average revenue per customer of $310, but finance says $190. How do you find the bug?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Check grain first: count rows at each step of the query and compare with the number of distinct customers and orders. The most common cause of an inflated sum is join fan-out, joining orders to a table with several rows per customer (addresses, sessions, payment methods) before aggregating; the drill shows a 1.64x inflation from exactly this. Other suspects: duplicate rows in a source table, counting gross rather than net of returns, a different denominator (buyers only vs. all customers), different date windows or currencies. Fix by aggregating each table to the customer level before joining, and reconcile against a trusted total.
+:::
+
+**Q3 (medium).** A product manager wants to make click-through rate the OEC for a new recommendations widget. What do you say?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Clicks are easy to move and only loosely tied to value: a widget can attract clicks that displace purchases elsewhere on the page, or bring browsing without buying. A good OEC is per randomized visitor, reflects long-run value, and is hard to game. I'd propose revenue or contribution margin per visitor as the OEC, with clicks as a diagnostic, guardrails on latency and returns, and a check that the click lift translates into purchase lift. If revenue is too noisy to power the test, use variance reduction (CUPED) or a validated surrogate such as add-to-cart, but validate the surrogate against purchases in past experiments first.
+:::
+
+**Q4 (high).** Revenue is down 5% this quarter. Walk me through how you would diagnose it in one week.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Day 1: confirm it is real (data pipeline changes, definitions, currency, calendar shifts such as Easter timing), and compare against forecast and last year. Day 2: decompose with a metric tree (visitors, conversion, orders per buyer, basket, price) and by segment (region, device, category, new vs. returning) to locate the drop. Days 3–4: list candidate causes that fit the location and timing: launches and experiments (check the experiment log), pricing or fee changes, stockouts, competitor actions, macro shocks. Days 4–5: test the leading candidates with the best available design: holdouts for launches, DiD across affected and unaffected segments, event studies around the change date. Final: a memo stating how much of the drop each cause explains, with ranges, and what to do. Throughout, separate accounting (where) from causation (why).
+:::
+
+**Q5 (high).** Your analysis shows a launch increased orders 2% (95% CI 0.5% to 3.5%), but the launch costs $40 million a year. Write the first paragraph of the memo.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+"Recommendation: keep the feature, conditional on margin. It raised orders by about 2% (95% interval 0.5% to 3.5%), roughly N million additional orders a year. At our average contribution margin of $m per order, that is $X million (range $Y to $Z) against $40 million in annual cost, so the feature pays for itself unless the true effect is near the bottom of the interval. Because the decision is sensitive to that lower range, we will keep a 2% holdout for two quarters to confirm the long-run effect, and revisit if the holdout estimate falls below 1.2%, the break-even lift." The paragraph leads with the decision, converts the estimate into dollars against cost, states the break-even point, and commits to a check.
+:::
+
+## 7. Coding drill: SQL patterns in SQLite
+
+This 45-minute drill builds a small synthetic e-commerce database (500 customers, 40 products, orders from January to June 2026) in SQLite from Python's standard library, so it runs anywhere with no installs. It covers the patterns from Section 1: a left join that keeps zeros, the nth event per customer, top-k within groups, a calendar-joined rolling window, cohort retention, and two traps. The full script is `code/day09_sql_drill.py`; the queries are below.
+
+```{.python}
+import sqlite3, random
+from datetime import date, timedelta
+random.seed(9)
+con = sqlite3.connect(":memory:"); cur = con.cursor()
+# ... builds customers, products, orders, order_items, and addresses
+# (addresses has 1-3 rows per customer: the fan-out trap)
+```
+
+```{.sql}
+-- Q1 orders per customer, including non-buyers
+WITH per_cust AS (
+  SELECT c.customer_id, COUNT(o.order_id) AS n_orders      -- not COUNT(*)
+  FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id
+  GROUP BY c.customer_id)
+SELECT n_orders, COUNT(*) AS customers FROM per_cust GROUP BY n_orders ORDER BY n_orders;
+
+-- Q2 days between first and second order, by Prime status
+WITH ranked AS (
+  SELECT customer_id, order_date,
+         ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS rn
+  FROM orders),
+gaps AS (
+  SELECT f.customer_id, julianday(s.order_date) - julianday(f.order_date) AS gap
+  FROM ranked f JOIN ranked s ON s.customer_id = f.customer_id AND f.rn = 1 AND s.rn = 2)
+SELECT c.prime, COUNT(*) AS customers, ROUND(AVG(g.gap), 1) AS mean_gap_days
+FROM gaps g JOIN customers c USING (customer_id) GROUP BY c.prime;
+
+-- Q3 top 3 products by revenue within each category
+WITH rev AS (
+  SELECT p.category, p.product_id, SUM(oi.qty * p.price) AS revenue
+  FROM order_items oi JOIN products p USING (product_id)
+  GROUP BY p.category, p.product_id),
+ranked AS (SELECT *, RANK() OVER (PARTITION BY category ORDER BY revenue DESC) AS rk FROM rev)
+SELECT category, product_id, ROUND(revenue, 2) AS revenue, rk
+FROM ranked WHERE rk <= 3 ORDER BY category, rk;
+
+-- Q4 7-day rolling revenue, joined to a calendar so days without orders count as zero
+WITH RECURSIVE cal(d) AS (
+  SELECT '2026-01-01' UNION ALL SELECT date(d, '+1 day') FROM cal WHERE d < '2026-06-30'),
+daily AS (
+  SELECT o.order_date AS d, SUM(oi.qty * p.price) AS revenue
+  FROM orders o JOIN order_items oi USING (order_id) JOIN products p USING (product_id)
+  GROUP BY o.order_date),
+filled AS (SELECT cal.d, COALESCE(daily.revenue, 0) AS revenue
+           FROM cal LEFT JOIN daily ON daily.d = cal.d)
+SELECT d, ROUND(revenue, 2) AS revenue,
+       ROUND(SUM(revenue) OVER (ORDER BY d ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 2) AS rolling_7d
+FROM filled ORDER BY d DESC LIMIT 5;
+
+-- Q5 cohort retention: share of each signup-month cohort ordering in month k
+WITH cohort AS (
+  SELECT customer_id, strftime('%Y-%m', signup_date) AS cohort,
+         CAST(strftime('%Y', signup_date) AS INT) * 12 + CAST(strftime('%m', signup_date) AS INT) AS cm
+  FROM customers),
+act AS (
+  SELECT DISTINCT customer_id,
+         CAST(strftime('%Y', order_date) AS INT) * 12 + CAST(strftime('%m', order_date) AS INT) AS om
+  FROM orders),
+sizes AS (SELECT cohort, COUNT(*) AS n FROM cohort GROUP BY cohort)
+SELECT c.cohort, s.n AS cohort_size,
+       ROUND(1.0 * SUM(a.om - c.cm = 0) / s.n, 3) AS m0,
+       ROUND(1.0 * SUM(a.om - c.cm = 1) / s.n, 3) AS m1,
+       ROUND(1.0 * SUM(a.om - c.cm = 2) / s.n, 3) AS m2,
+       ROUND(1.0 * SUM(a.om - c.cm = 3) / s.n, 3) AS m3
+FROM cohort c JOIN sizes s USING (cohort) LEFT JOIN act a ON a.customer_id = c.customer_id
+GROUP BY c.cohort ORDER BY c.cohort;
+```
+
+**Results from a test run (seed 9, SQLite 3.50)**
+
+| Query | Result | Lesson |
+| --- | --- | --- |
+| Q1 customers with zero orders | 135 of 500 | Only the LEFT JOIN with COUNT(o.order_id) keeps them; they include customers whose orders fall after June |
+| Q2 mean days from first to second order | 38.4 non-Prime (138 customers), 25.9 Prime (126) | ROW_NUMBER with an order_id tie-breaker makes the "second order" well defined |
+| Q3 top product per category | Electronics #38 ($12,350), Books #13 ($10,185), Home #7 ($9,681), Grocery #16 ($4,869) | RANK keeps ties; ROW_NUMBER would drop one arbitrarily |
+| Q4 7-day rolling revenue on 30 June | $6,165 | The calendar join makes "7 rows" mean "7 days" |
+| Q5 share of January cohort ordering in months 0–3 | 0.220, 0.420, 0.367, 0.320 | Month 0 is low because signups arrive throughout the month |
+| Trap A: orders per customer | 2.086 correct vs. 2.356 with COUNT(\*) | COUNT(\*) counts each non-buyer as one order |
+| Trap B: total revenue | $186,611 correct vs. $306,179 after joining addresses | Fan-out inflates the sum 1.64x |
+
+**Extensions**
+
+1. Rewrite Q2 with LAG() instead of a self-join and confirm the same answer.
+2. Change Q3 to DENSE_RANK and to ROW_NUMBER; force a tie by updating one product's price and compare the outputs.
+3. Remove the calendar join from Q4 (window over `daily` only) and find a date where the two rolling sums differ.
+4. Add a `status` column to orders with 5% cancelled, and redo Q1 and Q2 excluding cancellations.
+
+## 8. Self-check quiz
+
+Ready for Day 10 if you can answer 8 of these 10 without looking back.
+
+- ☐ When does WHERE vs. HAVING apply, and why does a date filter on a LEFT-JOINed table belong in the ON clause?
+- ☐ Contrast ROW_NUMBER, RANK, and DENSE_RANK on a tie.
+- ☐ Why can ROWS BETWEEN 6 PRECEDING give a wrong 7-day rolling sum, and how do you fix it?
+- ☐ Show how join fan-out inflates a sum, and give two fixes.
+- ☐ Interpret a coefficient of 0.08 on a binary treatment when the outcome is log revenue.
+- ☐ A regression has R² = 0.03. Does that make its causal estimate unreliable?
+- ☐ Name the seven steps of the case framework.
+- ☐ Size the annual revenue effect of a 2% conversion lift for 40 million customers spending $800 a year, and say which assumption matters most.
+- ☐ Write the revenue metric tree and explain why it is not a causal model.
+- ☐ What goes in the first paragraph of an Amazon-style memo?
+
+::: {.callout-tip collapse="true" title="Answers to the computational items"}
+Log coefficient: 100(e^0.08 − 1) ≈ 8.3% higher revenue. Sizing: 40 million × $800 = $32 billion; a 2% conversion lift with unchanged basket size is about $640 million a year, before margin and costs; the most important assumption is that the lift persists and that new buyers spend like existing ones (composition). R² = 0.03 says the treatment explains little of the outcome's variance, which is normal; validity depends on the design, not on fit.
+:::
+
+## References
+- Hull, P. *Econ 1630* slides, Chapter 5 (Brown University, 2026). Summarized in our own words.
+
+- Bryar, C., & Carr, B. (2021). *Working Backwards: Insights, Stories, and Secrets from Inside Amazon*. St. Martin's Press.
+- Kohavi, R., Tang, D., & Xu, Y. (2020). *Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing*. Cambridge University Press.
+- Deng, A., Xu, Y., Kohavi, R., & Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. *Proceedings of WSDM 2013*, 123–132.
+- Athey, S., Chetty, R., Imbens, G. W., & Kang, H. (2025). The surrogate index: Combining short-term proxies to estimate long-term treatment effects more rapidly and precisely. *Review of Economic Studies* (forthcoming).
+- SQLite documentation: [window functions](https://www.sqlite.org/windowfunctions.html) and [date and time functions](https://www.sqlite.org/lang_datefunc.html).

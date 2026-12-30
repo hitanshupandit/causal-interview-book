@@ -1,0 +1,53 @@
+project:
+  type: book
+  output-dir: _book
+  resources:
+    - code/*.py
+    - requirements.txt
+
+book:
+  title: "Causal Inference and ML for Economist Interviews"
+  subtitle: "A ten-day course for PhD economists, with an Amazon lens"
+  author: "Hitanshu Pandit"
+  date: "2026-12-29"
+  repo-url: https://github.com/hitanshupandit/causal-interview-book
+  repo-actions: [source, issue]
+  chapters:
+    - index.qmd
+    - part: "Causal inference"
+      chapters:
+        - day01.qmd
+        - day02.qmd
+        - day03.qmd
+        - day04.qmd
+        - day05.qmd
+    - part: "Machine learning and applied economics"
+      chapters:
+        - day06.qmd
+        - day07.qmd
+        - day08.qmd
+    - part: "Interview performance"
+      chapters:
+        - day09.qmd
+        - day10.qmd
+  search: true
+  page-navigation: true
+  page-footer:
+    left: "Causal Inference and ML for Economist Interviews · Hitanshu Pandit"
+    right: "© 2026 Hitanshu Pandit · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)"
+
+format:
+  html:
+    theme:
+      light: [cosmo, styles/eco.scss]
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    html-math-method: mathjax
+    code-copy: true
+    code-overflow: wrap
+    smooth-scroll: true
+    callout-appearance: simple
+    license: "CC BY-NC-SA"
+    mermaid:
+      theme: neutral

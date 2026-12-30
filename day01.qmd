@@ -1,0 +1,600 @@
+---
+title: "Day 1 — Causal foundations"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day01_drill.py`](code/day01_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This chapter is written for a PhD economist: each section gives the formal result, then an “Applied” part showing how the idea plays out in an Amazon-style problem and how to say it in an interview. Budget 5–6 hours, and answer the practice questions aloud before opening the model answers.
+
+## 1. Potential outcomes and estimands
+
+Every causal answer starts by naming the estimand that matches the business decision; the wrong estimand gives a precise answer to the wrong question.
+
+### Theory
+
+Under the Rubin causal model, unit *i* has potential outcomes Yᵢ(1) and Yᵢ(0), treatment Dᵢ ∈ {0,1}, and observed outcome Yᵢ = DᵢYᵢ(1) + (1 − Dᵢ)Yᵢ(0). The individual effect τᵢ = Yᵢ(1) − Yᵢ(0) is never observed. Identification therefore rests entirely on the **assignment mechanism**, P(D | X, Y(0), Y(1)).
+
+The standard estimands are linked by an identity worth stating in an interview, where π = P(D = 1):
+
+$$
+\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}
+$$
+
+ATT and ATU differ whenever people **select on gains** (the Roy model): those who expect larger τᵢ choose treatment, so ATT > ATE > ATU. Two further distinctions separate a PhD answer from a textbook one:
+
+- **Finite-population vs. super-population estimands.** In an experiment on all of a site’s traffic, the target is often the sample ATE, and design-based (Neyman) variance is the right uncertainty measure. When the goal is to forecast effects on future customers, the target is the super-population ATE.
+- **Marginal vs. average effects.** Policy changes usually move the margin. Expanding Prime marketing converts people near indifference, whose effect is the marginal treatment effect (MTE) at that margin, or a LATE for the compliers of the specific intervention. Neither the ATT nor the ATE answers this.
+
+### Applied: map the decision to the estimand
+
+| Business decision | Estimand | Why |
+| --- | --- | --- |
+| Launch a feature to every customer | ATE (global effect if interference exists, Section 7) | Everyone becomes treated |
+| Keep or kill a program for its current users | ATT | Only current users are affected |
+| Spend more to convert non-members to Prime | LATE or MTE for marginal joiners | Only people induced by the push change status |
+| Target a coupon to a segment | CATE, τ(x) = E\[τᵢ \| X = x\] | The decision varies by x |
+| Assess downside risk to low spenders | Quantile treatment effects | The mean can hide harm in the tail |
+
+**Unit of analysis.** Define the estimand at the unit that matches the decision. If customers are randomized but the metric is a ratio over sessions (for example clicks per session), the estimand is a ratio of means, and its variance needs the delta method or clustering at the customer level, not a naive session-level t-test.
+
+**How to say it:** “Before choosing a method, I’d pin down the decision. If leadership is deciding whether to push more sign-ups, the relevant quantity is the effect on marginal joiners, which is likely smaller than the effect for current members, because current members selected in on expected gains.”
+
+## 2. Selection bias: the full decomposition
+
+A naive treated-vs-untreated comparison mixes the causal effect with two biases: baseline differences and differences in gains. Naming both is what interviewers listen for.
+
+### Theory
+
+The familiar version decomposes the naive difference into the ATT plus baseline bias:
+
+$$
+E[Y|D{=}1] - E[Y|D{=}0] = \text{ATT} + \underbrace{E[Y(0)|D{=}1] - E[Y(0)|D{=}0]}_{\text{baseline bias}}
+$$
+
+Relative to the **ATE**, a third term appears whenever effects are heterogeneous and correlated with take-up:
+
+$$
+E[Y|D{=}1] - E[Y|D{=}0] = \text{ATE} + \underbrace{E[Y(0)|D{=}1] - E[Y(0)|D{=}0]}_{\text{baseline bias}} + \underbrace{(1-\pi)(\text{ATT} - \text{ATU})}_{\text{heterogeneous-effect bias}}
+$$
+
+The first bias comes from *who* selects in (levels); the second from selection on *gains* (slopes). Randomization removes both. Conditioning on X removes both only under conditional ignorability, (Y(0), Y(1)) ⊥ D | X, plus overlap, 0 < P(D = 1 | X) < 1. Overlap failure is not a detail: where some segments almost never take treatment, the data contain no counterfactual for them and any estimate there is pure extrapolation from the model.
+
+When ignorability is not credible, two honest fallbacks exist:
+
+- **Partial identification.** With a bounded outcome, worst-case (Manski) bounds on the ATE need no assumption about selection; adding monotone treatment response or monotone selection tightens them.
+- **Sensitivity analysis.** Report how strong an unobserved confounder would need to be, relative to observed ones, to overturn the conclusion (Oster’s δ, or the Cinelli–Hazlett robustness value; Section 4).
+
+### Applied: Prime, with numbers
+
+Assume 40% of customers are members (π = 0.4), with these annual spending figures:
+
+| Group | Spending with Prime, Y(1) | Spending without Prime, Y(0) | Effect |
+| --- | --- | --- | --- |
+| Members (D = 1) | $1,400 (observed) | $1,100 (counterfactual) | ATT = $300 |
+| Non-members (D = 0) | $750 (counterfactual) | $600 (observed) | ATU = $150 |
+
+Then ATE = 0.4 × 300 + 0.6 × 150 = $210, and the naive $800 gap breaks down as:
+
+| Component | Calculation | Value |
+| --- | --- | --- |
+| ATE | 0.4 × 300 + 0.6 × 150 | $210 |
+| Baseline bias | $1,100 − $600 | $500 |
+| Heterogeneous-effect bias | 0.6 × ($300 − $150) | $90 |
+| Naive difference | sum | $800 |
+
+The business reading: the naive number overstates the ATE almost fourfold. Worse, a campaign to convert non-members should be valued with something near the ATU ($150) or lower for the most reluctant marginal joiners, not the $800 headline.
+
+**Credible designs for this question at Amazon:** randomized free-trial offers used as an instrument for membership (identifies a LATE for trial-induced joiners); event-study DiD around sign-up dates against not-yet-joiners matched on purchase history (identifies an ATT under parallel trends); long panels of pre-join behaviour to support ignorability, with a sensitivity analysis.
+
+**How to say it:** “The gap has two biases. Heavy shoppers join, which inflates the level, and people who gain most join, which inflates it again relative to the average effect. For a conversion campaign, even the ATT is too high; I’d want the effect for the compliers of that campaign.”
+
+## 3. Randomization: identification, inference, and precision
+
+Randomization identifies the ATE by design; the interesting PhD-level questions are about inference, covariate adjustment, and what still goes wrong in practice.
+
+### Theory
+
+With (Y(0), Y(1)) ⊥ D, both bias terms in Section 2 vanish and the difference in means is unbiased for the ATE (and ATT = ATE). Three inference frameworks are worth distinguishing:
+
+- **Neyman (design-based).** Randomness comes from assignment only. The variance of the difference in means is S₁²/n₁ + S₀²/n₀ − Sτ²/n. The last term is unidentified, so the usual estimate is conservative. Heteroskedasticity-robust (HC) OLS standard errors on Y = α + τD reproduce it.
+- **Fisher (randomization inference).** Tests the sharp null τᵢ = 0 for all *i* by re-randomizing assignment. It is exact in finite samples, which matters for few clusters or switchbacks (Section 7).
+- **Super-population.** Standard sampling-based inference when the target is future customers.
+
+**Regression adjustment.** Adding pre-treatment covariates does not change the estimand but can reduce variance. Freedman (2008) showed that additive OLS adjustment can be biased in finite samples and can even hurt precision under heterogeneous effects. Lin (2013) showed that the **fully interacted** estimator, Y on D, centred X, and D × (X − X̄), with robust standard errors, is consistent and asymptotically no less precise than the unadjusted estimator.
+
+**CUPED** is regression adjustment on a pre-period covariate. With Ỹ = Y − θ(X − X̄) and θ = Cov(Y, X)/Var(X), the variance falls by the factor (1 − ρ²), where ρ is the correlation between Y and X.
+
+**Power.** For a two-sided 5% test with 80% power, the sample per arm is:
+
+$$
+n \approx \frac{2(z_{0.975} + z_{0.8})^2 \sigma^2}{\delta^2} \approx \frac{16\,\sigma^2}{\delta^2}
+$$
+
+### What randomization does not fix
+
+| Problem | Consequence | Standard remedy |
+| --- | --- | --- |
+| Non-compliance | Difference in means is the intent-to-treat (ITT) effect | Report ITT; Wald/IV estimate gives LATE for compliers (Day 4) |
+| Differential attrition | Groups no longer comparable on observed outcomes | Lee (2009) trimming bounds; model attrition |
+| Interference | Estimate is not the launch (global) effect | Cluster or switchback designs (Section 7) |
+| Sample ratio mismatch | Signals broken assignment or logging | Chi-square test on arm counts; stop and debug |
+| Short horizon | Novelty or learning effects distort the long-run effect | Holdouts, surrogate indices (Day 8) |
+| Metric conditioned on a post-treatment event | Selection bias inside the experiment | Use per-randomized-unit metrics (Section 5) |
+
+### Applied: sizing a revenue experiment
+
+Weekly revenue per customer has mean $100 and standard deviation $200. To detect a 1% lift (δ = $1): n ≈ 16 × 200² / 1² = **640,000 customers per arm**.
+
+If last month’s revenue has ρ = 0.7 with this week’s, CUPED multiplies variance by 1 − 0.49 = 0.51, cutting the requirement to about **326,000 per arm**, roughly halving the test’s duration. Revenue is heavy-tailed, so also decide in advance whether to winsorize; winsorizing changes the estimand to the effect on a capped metric, which should be stated.
+
+**How to say it:** “Randomization gets me identification for free, so my effort goes into power and validity: a pre-registered primary metric, CUPED or Lin-style adjustment for precision, an SRM check, and a plan for interference and novelty.”
+
+## 4. Regression under selection on observables
+
+OLS with controls is causal only under conditional ignorability, and even then it estimates a specific weighted average of effects that need not equal the ATE. Knowing both facts, and how to probe unobserved confounding, is core PhD material.
+
+### Theory
+
+**OLS and the CEF.** OLS gives the best linear approximation to E\[Y | D, X\]. By Frisch–Waugh–Lovell, the coefficient on D comes from regressing Y on the residual of D after partialling out X: identifying variation is the part of treatment *not* explained by controls.
+
+**Omitted variable bias.** If the long model is Y = α + τD + γU + ε and U is omitted:
+
+$$
+\beta_{\text{short}} = \tau + \gamma \cdot \delta, \qquad \delta = \frac{\operatorname{Cov}(D, U)}{\operatorname{Var}(D)}
+$$
+
+With other controls X included, the same formula holds with D and U residualized on X: what matters is the confounder’s association with treatment *conditional on what you already control for*.
+
+|  | δ > 0 (U and D move together) | δ < 0 |
+| --- | --- | --- |
+| γ > 0 (U raises Y) | Overstates | Understates |
+| γ < 0 (U lowers Y) | Understates | Overstates |
+
+**What OLS estimates when effects vary.** Under ignorability with saturated controls, Angrist (1998) shows the coefficient on D is a weighted average of covariate-cell effects, with weights proportional to P(X = x) · p(x)(1 − p(x)), where p(x) is the propensity score. Cells with propensity near 0.5 get the most weight, so OLS is generally **neither the ATE nor the ATT**. Słoczyński (2022) adds that the weight on the ATT falls as the treated share rises, which is counterintuitive. Remedies: estimate cell effects and reweight explicitly, use the Lin interacted regression, or use doubly robust (AIPW) estimators that are consistent if either the outcome model or the propensity model is right.
+
+**Sensitivity to unobserved confounding.**
+
+- **Oster (2019):** uses coefficient and R² movements when controls are added to ask how large selection on unobservables, relative to observables (δ), would make τ = 0.
+- **Cinelli & Hazlett (2020):** the *robustness value* is the share of residual variance of both D and Y an omitted confounder would need to explain to eliminate the estimate. It can be benchmarked against the strongest observed covariate.
+
+### Applied: the effect of advertising on sales
+
+You regress weekly product sales on sponsored-ad spend. The omitted variable is product quality: it raises sales (γ > 0) and brands advertise their best products (δ > 0), so the coefficient overstates the ad effect.
+
+A stronger design:
+
+1. **Product fixed effects** remove time-invariant quality; identification now comes from within-product changes in ad spend.
+2. **Week × category fixed effects** absorb seasonality and category demand shocks (Prime Day, holidays).
+3. The remaining threat is time-varying: brands raise spend when they expect demand to rise (a product launch, a competitor stocking out). Sign that bias (still positive) and test pre-trends in an event-study around spend increases.
+4. Report a robustness value benchmarked against the strongest observed control (say, lagged sales): “a confounder would need to be 2.3 times as predictive as lagged sales to explain away the effect.”
+5. The gold standard is to randomize ad exposure (ghost ads or geo experiments), and use the observational model only where experiments are infeasible.
+
+**How to say it:** “With rich controls I’d still worry about two things: what my OLS coefficient averages over, since it overweights cells with propensity near one half, and how strong an unobserved confounder would need to be. I’d use AIPW for the first and a Cinelli–Hazlett benchmark for the second.”
+
+### Two routes to identification: design or outcome model
+
+Every regression estimate of a causal effect rests on one of two kinds of assumption, and knowing which one you are making tells you which controls you need, whether functional form matters, and whether the estimate can have the wrong sign.
+
+Write $Y_i = \beta_i X_i + \varepsilon_i$, regress $Y$ on $X$ and controls $W$, and let $\tilde X = X - E[X \mid W]$ be the residualized treatment. There are two ways for the coefficient to identify a weighted average of the $\beta_i$:
+
+- **Outcome model (model-based).** $E[\varepsilon \mid X, W] = W'\gamma$: the controls capture how untreated outcomes differ across units. Parallel trends in a TWFE regression is this kind of assumption (Day 3).
+- **Design (design-based).** $E[X \mid \varepsilon, \beta, W] = W'\lambda$: given the controls, treatment is as good as randomly assigned, whatever the outcomes. A stratified experiment, or an algorithm with logged assignment probabilities, is this kind of assumption.
+
+In both cases the coefficient equals $E[\psi_i \beta_i]/E[\psi_i]$ with *ex-post* weights $\psi_i = \tilde X_i X_i$, and some of these are always negative. The difference is what happens before treatment is drawn. Under a design, average the weights over possible assignments: the *ex-ante* weights are
+
+$$
+\phi_i = E[\psi_i \mid W, \beta_i] = \operatorname{Var}(X \mid W, \beta_i) \ge 0,
+$$
+
+so the coefficient is a convex average of effects and cannot have the wrong sign. Angrist's (1998) variance weights (above) are the binary-treatment case. Under an outcome model there is no such averaging: the ex-post weights are the weights, which is why staggered TWFE can flip signs (Day 3, Section 3) while a design-based regression cannot (Borusyak & Hull, 2024).
+
+| | Design-based | Model-based |
+| --- | --- | --- |
+| What you assume | How treatment was assigned | How untreated outcomes evolve |
+| What controls do | Pick out comparable units (strata, propensity) | Remove outcome differences (unit and time effects) |
+| Functional form of the outcome (logs vs. levels) | Doesn't matter for validity | Part of the assumption (Roth & Sant'Anna, 2023) |
+| Can weights be negative? | No, ex ante | Yes |
+| How to argue it | Institutional knowledge of assignment, then balance tests on held-out covariates | Pre-trends, placebos, sensitivity analysis |
+
+**Applied.** A ranking algorithm that randomizes among near-tied items and logs its probabilities is a design: control for (or weight by) the logged propensity and the estimate is a convex average of effects. A rollout whose order managers chose is an outcome model: you must defend parallel trends, its scale, and use estimators that avoid forbidden comparisons.
+
+**How to say it:** "I'd first say whether identification comes from the design, knowing how treatment was assigned, or from a model of untreated outcomes like parallel trends. With a design the controls are the assignment strata and the regression weights are convex; with a model I have to defend the functional form and watch for negative weights."
+
+*This framing follows Peter Hull's graduate slides and his crash course in design-based econometrics, summarized in our own words.*
+
+## 5. Bad controls and post-treatment conditioning
+
+Conditioning on anything affected by treatment, whether as a regressor or as a sample filter, breaks the comparability that randomization or ignorability provided. In e-commerce this hides inside everyday metrics.
+
+### Theory
+
+Let M be a binary post-treatment variable with potential values M(1), M(0). Comparing outcomes among units with M = 1 gives (Angrist & Pischke):
+
+$$
+E[Y|D{=}1,M{=}1] - E[Y|D{=}0,M{=}1] = \underbrace{E[Y(1)-Y(0)\,|\,M(1){=}1]}_{\text{effect for one stratum}} + \underbrace{E[Y(0)|M(1){=}1] - E[Y(0)|M(0){=}1]}_{\text{selection bias}}
+$$
+
+Even with D randomized, the second term is non-zero whenever treatment changes *who* has M = 1. The clean way to think about it is **principal stratification**: units are always-M, never-M, or compliers (M = 1 only if treated). Treated units with M = 1 mix always-M and compliers; control units with M = 1 are always-M only (under monotonicity). They are different populations.
+
+**Two separate questions people confuse:**
+
+- **Total effect** of D on Y: don’t control for M.
+- **Direct effect** not running through M: requires mediation analysis, which needs *sequential ignorability* (M as good as random given D and X). That is a strong assumption, rarely credible without a second source of variation. Imai, Keele & Tingley (2010) give sensitivity analysis for it.
+
+**Lee (2009) bounds** handle the case where you want the effect on an outcome only observed when M = 1. Under monotonicity, trim the treated M = 1 distribution by the share (p₁ − p₀)/p₁ from the top and from the bottom; the two trimmed means give bounds on the effect for the always-M stratum.
+
+### Applied: the average order value (AOV) trap
+
+A checkout redesign is randomized across visitors. Analysts report conversion and **AOV among buyers**. AOV conditions on purchase, a post-treatment outcome.
+
+|  | Control | Treatment |
+| --- | --- | --- |
+| Always-buyers (10% of visitors), spend per order | $80 | $80 (no effect) |
+| New buyers induced by treatment (2% of visitors), spend per order | do not buy | $40 |
+| Conversion | 10% | 12% |
+| AOV among buyers | $80 | (0.10 × 80 + 0.02 × 40) / 0.12 = $73.3 |
+| Revenue per visitor | $8.00 | $8.80 |
+
+AOV falls $6.70 although no customer spent less; the redesign actually raised revenue per visitor 10%. The drop is pure composition: the marginal buyers have smaller baskets.
+
+**Correct practice:** make the primary metric a per-randomized-unit outcome (revenue per visitor, with zeros). Treat AOV as diagnostic, report it with Lee bounds for always-buyers, or decompose revenue per visitor into conversion and basket effects with that composition caveat stated.
+
+**Other places this appears:** controlling for post-change sessions when studying delivery speed; analyzing only returning customers after a change that affects retention; measuring seller outcomes only for sellers still active after a fee change (survivorship); controlling for hours worked when studying a wage increase.
+
+**How to say it:** “AOV is conditioned on purchase, so if treatment changes who buys, the AOV difference mixes a basket effect with a composition effect. I’d make revenue per visitor primary and, if the basket effect matters, bound it with Lee bounds for the always-buyers.”
+
+## 6. DAGs and the backdoor criterion
+
+A DAG makes the identifying assumptions explicit and tells you exactly which variables to adjust for; it complements, rather than replaces, the potential-outcomes framing economists are trained in.
+
+```{mermaid}
+%%| fig-cap: "Control for confounders, not mediators or colliders. D = treatment, Y = outcome; arrows run from cause to effect."
+flowchart LR
+  subgraph C["Collider: never adjust"]
+    direction LR
+    D3["D: Prime"] --> C3["C: wrote a review"]
+    Y3["Y: satisfaction"] --> C3
+  end
+  subgraph B["Mediator: do not adjust"]
+    direction LR
+    D2["D: Prime"] --> M2["M: product-page clicks"]
+    M2 --> Y2["Y: spending"]
+    D2 --> Y2
+  end
+  subgraph A["Confounder: adjust"]
+    direction LR
+    X1["X: past spending"] --> D1["D: Prime"]
+    X1 --> Y1["Y: spending"]
+    D1 --> Y1
+  end
+```
+
+| Structure | Example | Adjust for it? | Why |
+| --- | --- | --- | --- |
+| Confounder X → D, X → Y | Past spending drives both Prime and spending | Yes | Blocks the backdoor path |
+| Mediator D → M → Y | Product-page clicks | No | It carries part of the effect you want |
+| Collider D → C ← Y | Wrote a product review | Never | Conditioning opens a false path between D and Y |
+
+### Theory
+
+**Paths and blocking.** A path between D and Y is *blocked* by a conditioning set Z if it contains a chain (→ W →) or fork (← W →) with W in Z, or a collider (→ W ←) with neither W nor any descendant of W in Z. If every path is blocked, D and Y are d-separated given Z.
+
+**Backdoor criterion (Pearl).** A set Z identifies the effect of D on Y if (1) no element of Z is a descendant of D, and (2) Z blocks every path from D to Y that starts with an arrow *into* D. Then the adjustment formula holds:
+
+$$
+P(Y \mid do(D{=}d)) = \sum_{z} P(Y \mid D{=}d, Z{=}z)\, P(Z{=}z)
+$$
+
+This is the graphical counterpart of conditional ignorability, Y(d) ⊥ D | Z. Condition (1) rules out mediators and other bad controls (Section 5); condition (2) is the confounder story (Section 4).
+
+**Three refinements worth knowing:**
+
+- **M-bias.** A *pre-treatment* variable can be a collider (D ← U₁ → C ← U₂ → Y). Controlling for C then opens a path, so “control for every pre-treatment variable” is not a theorem. In practice the bias is usually small, but it shows why you justify controls rather than add them by reflex.
+- **Front-door criterion.** If D affects Y only through a mediator M that is unconfounded given D, the effect is identified even with unobserved D–Y confounding. Rare in practice but a classic exam question.
+- **Selection nodes.** Filtering the data on a variable caused by D or Y (survey responders, active sellers, in-stock days) is conditioning on a collider, even if no regression ever includes it.
+
+### Applied: a DAG for estimating price elasticity
+
+You want the effect of a product’s price on its daily units sold, from observational data.
+
+| Variable | Role in the DAG | Adjust? |
+| --- | --- | --- |
+| Demand shocks (trends, competitor news) | Confounder: raise both price (dynamic pricing) and sales; often unobserved | Yes, if observable; otherwise it is the reason OLS is biased |
+| Seasonality, holidays, Prime Day | Confounder | Yes (date and category fixed effects) |
+| Supplier cost changes | Affect price, plausibly not demand directly | No; a candidate instrument (Day 4) |
+| Competitor price | Confounder if it responds to the same shocks | Yes, with care: it may also respond to your price |
+| Page views after the price change | Mediator | No, for the total effect |
+| In-stock status | Collider: depends on past sales and on replenishment | Don’t filter on it without modelling it |
+
+**The in-stock trap:** analysts often drop stocked-out days. But high-demand days are the ones that stock out, so the remaining days are selected toward low demand, and sales are censored at inventory. Treat stockouts as censoring (censored-demand models) rather than silently dropping them.
+
+**How to say it:** “Let me draw the DAG. Dynamic pricing means demand shocks hit both price and sales, which biases OLS toward zero or even the wrong sign. I’d control for seasonality, use cost shocks as an instrument, avoid conditioning on post-price page views, and handle stockouts as censoring rather than dropping those days.”
+
+## 7. SUTVA, interference, and marketplace experiments
+
+In a marketplace, one unit’s treatment changes others’ outcomes, so the in-experiment treated-minus-control contrast is not the effect of launching. Recognizing this and designing around it is the clearest marker of an experienced Amazon economist.
+
+### Theory
+
+SUTVA has two parts: **no interference** (Yᵢ depends only on Dᵢ) and **no hidden versions of treatment**. Without the first, potential outcomes are indexed by the whole assignment vector, Yᵢ(**d**), and there are 2ⁿ of them. Progress requires restrictions:
+
+- **Partial interference:** units interact only within known clusters (markets, categories, warehouses).
+- **Exposure mappings** (Aronow & Samii, 2017): Yᵢ depends on Dᵢ and a low-dimensional summary of others’ treatment, such as the share of treated sellers in *i*’s category.
+
+Under such restrictions, three estimands separate:
+
+| Estimand | Definition | Interpretation |
+| --- | --- | --- |
+| Direct effect | Yᵢ(1, s) − Yᵢ(0, s) at fixed treated share s | Own-treatment effect, holding the environment fixed |
+| Spillover effect | Yᵢ(0, s) − Yᵢ(0, 0) | How untreated units are affected by others’ treatment |
+| Global treatment effect (GTE) | E\[Y(all treated)\] − E\[Y(none treated)\] | What a launch decision needs |
+
+A unit-randomized A/B test with 50% treated estimates the direct effect at s = 0.5. If spillovers on control are negative (competition for demand or capacity), it **overstates** the GTE; if positive (referrals, learning), it understates it.
+
+### Design options and their trade-offs
+
+| Design | How it works | Bias | Variance and cost |
+| --- | --- | --- | --- |
+| Cluster randomization | Randomize whole markets or categories | Low if clusters contain most interaction | High: few effective units; cluster standard errors |
+| Switchback | Flip a whole market between arms over time blocks | Low across units; risk of carryover between blocks | Moderate; needs randomization inference and burn-in periods |
+| Two-sided randomization | Randomize buyers and sellers; compare cells (Johari et al., 2022) | Lets you estimate bias direction and size | Complex; more traffic |
+| Varying treated share | Randomize clusters to 0%, 50%, 100% treated | Identifies direct and spillover effects | Needs many clusters |
+| Budget-split (ads) | Split each advertiser’s budget across arms | Removes budget leakage across arms | Ads-specific |
+
+### Applied: testing a faster delivery promise
+
+A new algorithm shows earlier delivery dates. Treated and control customers draw on the same warehouse and driver capacity. If the promise raises treated orders, it may push control orders later, inflating the measured lift and hiding the capacity cost.
+
+A switchback design:
+
+1. Randomize each region independently to treatment or control in 2-hour blocks over 4 weeks, balanced by hour of day and day of week.
+2. Drop the first 30 minutes of each block as burn-in, so orders placed under the old regime don’t contaminate the new one.
+3. Analyze block-level outcomes (orders, on-time rate, cost per package) with region and time fixed effects.
+4. Do inference by randomization inference over the block assignment, since there are few regions and outcomes are serially correlated.
+5. Report the on-time rate and cost alongside orders: the launch decision needs the net effect after capacity responds.
+
+**How to say it:** “Treated and control share capacity, so a customer-level test estimates a direct effect, not the launch effect, and probably overstates it. I’d run a regional switchback with burn-in periods and randomization inference, and track capacity metrics as guardrails.”
+
+## 8. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes using the framework: estimand, identification, assumptions, estimation and inference, robustness, recommendation. Then open the model answer.
+
+**Q1 (medium).** Prime members spend more than non-members. Why isn’t that the causal effect, and what would you estimate instead?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+The naive gap = ATE + baseline bias + (1 − π)(ATT − ATU). Heavy shoppers join (baseline bias > 0) and those with larger gains join (ATT > ATU), so the gap overstates the ATE on both counts. The right estimand depends on the decision: ATT to value the existing program, a LATE for marginal joiners to value a conversion campaign. Designs: randomized free-trial offers as an instrument (LATE for trial compliers); staggered event-study DiD around join dates using not-yet-joiners as controls (ATT under parallel trends, with heterogeneity-robust estimators); AIPW on long pre-join histories with a Cinelli–Hazlett sensitivity analysis. Recommendation: lead with the experimental LATE, use the observational ATT as a cross-check, and state that the conversion-campaign value is likely below both.
+:::
+
+**Q2 (medium).** You regress spending on a Prime dummy plus account-tenure dummies, assuming ignorability given tenure. What does the coefficient estimate?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Not the ATE or ATT in general. With saturated controls, OLS is a weighted average of within-tenure effects with weights proportional to P(tenure = x) · p(x)(1 − p(x)), so tenure groups where membership is near 50% dominate. If effects vary with tenure, the coefficient can differ from both ATE and ATT. Fix: estimate effects by tenure cell and reweight to the target population, use the Lin interacted regression, or use AIPW. Also check overlap: tenure cells where nearly everyone or no one is a member contribute little and signal extrapolation.
+:::
+
+**Q3 (medium).** Explain CUPED to a product manager, then to an economist. When does it not help?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+PM version: we subtract the part of each customer’s spending we could already predict from last month, so the noise shrinks and the test needs fewer customers. Economist version: it is regression adjustment on a pre-treatment covariate; with θ = Cov(Y, X)/Var(X), variance falls by (1 − ρ²) and the estimand is unchanged because X is independent of D under randomization. It does not help when ρ is low (a rare outcome like first purchase, or new customers with no history), and it must use only pre-treatment data: a covariate measured after launch becomes a bad control. With heterogeneous effects, the Lin interacted version is the safe default.
+:::
+
+**Q4 (high).** A checkout test raises conversion 2 points but average order value falls 8%. The PM wants to reject it. What do you say?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+AOV is computed among buyers, a post-treatment selected sample. If treatment induces new, lower-basket buyers, AOV falls by composition even if no one spends less. Principal strata: always-buyers appear in both arms, compliers only in treatment. The decision metric should be revenue (or contribution margin) per randomized visitor, including zeros. To assess whether always-buyers’ baskets shrank, report Lee bounds trimming the treated buyers by (p₁ − p₀)/p₁. If revenue per visitor is up and the Lee bounds include zero, recommend launch, while monitoring margin if the new buyers’ orders are costlier to fulfil.
+:::
+
+**Q5 (high).** A seller pricing tool is randomized across sellers. Treated sellers’ sales rise 12%. Is the launch effect 12%?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Probably not. Treated and control sellers compete for the same buyers, so part of the gain is diverted from control sellers (negative spillover), inflating the contrast relative to the global treatment effect. If category demand is fixed, the GTE on total sales could be near zero even though the direct effect is 12%; the welfare-relevant effects then run through prices paid by customers and seller margins. Redesign: randomize at the category level, or randomize categories to 0%, 50%, and 100% treated to separate direct and spillover effects. Measure total category GMV, prices, and customer conversion, not just treated-seller sales. Use cluster-robust or randomization inference given few categories.
+:::
+
+**Q6 (high).** Satisfaction is measured only for customers who answer a survey. Prime members answer more often. What could go wrong?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Survey response is plausibly a collider: Prime status and extreme satisfaction both raise the chance of responding. Conditioning on responders opens D → R ← Y, creating a spurious association, or masking a real one. Diagnose by comparing response rates by arm and responders’ observable traits with non-responders. Remedies: inverse-probability-of-response weighting (valid if response is ignorable given observables), Lee-style bounds if response is monotone in treatment, or switching to behavioural outcomes observed for everyone (repeat purchase, returns, contacts with customer service).
+:::
+
+**Q7 (high).** Regressing log units on log price for one product gives an elasticity of −0.3. Your prior is about −2. Explain the discrepancy and propose a design.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Simultaneity: dynamic pricing raises prices when demand is high, so price and the demand shock are positively correlated, biasing the elasticity toward zero (or even positive). Dropping stocked-out days adds selection on a collider, since high-demand days stock out, and observed units are censored at inventory. Designs: instrument price with supplier cost shocks or exogenous promotion schedules (check the first stage and the exclusion restriction, for example that promotions don’t also change page placement); exploit randomized price tests where they exist; model stockouts as censoring. Pool across similar products with a hierarchical model to stabilise product-level estimates. Report a LATE-style interpretation: the elasticity is identified for the price changes the instrument induces.
+:::
+
+## 9. Coding drill: four traps in one simulation
+
+This 45-minute drill reproduces the lesson’s main results with known ground truth: the three-part bias decomposition, OLS weighting under heterogeneity, CUPED, and the AOV trap. Run it in Python (Google Colab is free); it needs numpy, pandas, and statsmodels.
+
+```{.python}
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+
+rng = np.random.default_rng(42)
+n = 200_000
+
+# Confounder and heterogeneous effects: heavier past spenders gain more
+past = rng.normal(500, 150, n)
+tau_i = 150 + 0.6 * (past - 500)          # true ATE = 150
+y0 = 200 + 1.5 * past + rng.normal(0, 100, n)
+y1 = y0 + tau_i
+
+# ---- 1. Observational world: selection on levels AND gains ----
+p_join = 1 / (1 + np.exp(-(past - 600) / 100))
+d = rng.binomial(1, p_join)
+y = np.where(d == 1, y1, y0)
+df = pd.DataFrame({"past": past, "d": d, "y": y, "y0": y0, "tau": tau_i})
+
+pi = d.mean()
+ate = tau_i.mean()
+att = df.loc[df.d == 1, "tau"].mean()
+atu = df.loc[df.d == 0, "tau"].mean()
+naive = df.loc[df.d == 1, "y"].mean() - df.loc[df.d == 0, "y"].mean()
+baseline = df.loc[df.d == 1, "y0"].mean() - df.loc[df.d == 0, "y0"].mean()
+het = (1 - pi) * (att - atu)
+print(f"ATE {ate:.1f}  ATT {att:.1f}  ATU {atu:.1f}")
+print(f"Naive {naive:.1f} = ATE + baseline {baseline:.1f} + het {het:.1f}")
+
+# ---- 2. OLS weighting vs. Lin interacted regression ----
+df["pc"] = df.past - df.past.mean()
+ols = smf.ols("y ~ d + past", data=df).fit().params["d"]
+lin = smf.ols("y ~ d * pc", data=df).fit().params["d"]
+print(f"Additive OLS {ols:.1f}   Lin interacted {lin:.1f}")
+
+# ---- 3. Randomized world + CUPED ----
+z = rng.binomial(1, 0.5, n)
+r = pd.DataFrame({"z": z, "y": np.where(z == 1, y1, y0), "past": past})
+raw = smf.ols("y ~ z", data=r).fit(cov_type="HC1")
+theta = np.cov(r.y, r.past)[0, 1] / r.past.var()
+r["y_cuped"] = r.y - theta * (r.past - r.past.mean())
+cup = smf.ols("y_cuped ~ z", data=r).fit(cov_type="HC1")
+print(f"Diff in means {raw.params['z']:.1f} (se {raw.bse['z']:.2f}); "
+      f"CUPED {cup.params['z']:.1f} (se {cup.bse['z']:.2f})")
+
+# ---- 4. AOV trap: treatment raises conversion, NOT basket size ----
+buy_p = 1 / (1 + np.exp(-(-1 + 0.01 * (past - 500) + 0.5 * z)))
+r["buy"] = rng.binomial(1, buy_p)
+order_val = np.maximum(20, 20 + 0.2 * past + rng.normal(0, 20, n))
+r["rev"] = r.buy * order_val
+t, c = r.z == 1, r.z == 0
+print(f"Conversion lift {r[t].buy.mean() - r[c].buy.mean():.3f}")
+print(f"AOV diff {r[t & (r.buy == 1)].rev.mean() - r[c & (r.buy == 1)].rev.mean():.2f}")
+print(f"Revenue/visitor diff {r[t].rev.mean() - r[c].rev.mean():.2f}")
+```
+
+**Results from a test run (seed 42)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| ATE / ATT / ATU | 149.9 / 216.0 / 117.9 | Selection on gains: ATT > ATE > ATU |
+| Naive difference | 460.6 = 149.9 + 244.6 + 66.1 | Section 2 decomposition, exactly |
+| Additive OLS controlling for past | 185.0 | Recovers neither ATE nor ATT (Section 4 weighting) |
+| Lin interacted regression | 149.5 | Recovers the ATE |
+| Difference in means (RCT), SE | 151.3, 1.30 | Unbiased |
+| CUPED estimate, SE | 149.9, 0.49 | Same estimand, variance down about 86% |
+| Conversion lift / AOV diff / revenue-per-visitor diff | +8.4 pts / −$3.20 / +$10.60 | AOV falls with zero true basket effect (Section 5) |
+
+**Extensions**
+
+1. Change `p_join` to centre on 500 instead of 600 and explain why additive OLS now lands near the ATE.
+2. Compute OLS’s implied weights, p(x)(1 − p(x)), by decile of `past`, and reproduce 185 as a weighted average of decile effects.
+3. Implement Lee bounds for the AOV effect on always-buyers: trim the top and bottom (p₁ − p₀)/p₁ of treated buyers’ order values.
+4. Add an unobserved confounder correlated with `past` and run Oster’s or Cinelli–Hazlett’s sensitivity analysis (Python: `PySensemakr`).
+
+## 10. Self-check quiz
+
+You are ready for Day 2 if you can answer 10 of these 12 without looking back, each in under two minutes.
+
+- ☐ Write ATE in terms of ATT, ATU, and π, and explain when ATT > ATE.
+- ☐ Write the three-term decomposition of the naive difference relative to the ATE.
+- ☐ Which estimand values a campaign to convert non-members, and why is it not the ATT?
+- ☐ What is the difference between Neyman and Fisher inference, and when do you prefer Fisher?
+- ☐ State Freedman’s critique of regression adjustment and Lin’s fix.
+- ☐ Derive CUPED’s variance reduction factor.
+- ☐ Under ignorability with saturated controls, what weights does OLS put on cell effects?
+- ☐ What does a Cinelli–Hazlett robustness value of 0.15 mean?
+- ☐ Why does AOV fall when a treatment adds low-basket buyers, and what metric should be primary?
+- ☐ State the backdoor criterion and give an example of M-bias.
+- ☐ Define the direct, spillover, and global treatment effects, and say which a customer-level A/B test estimates.
+- ☐ Design a switchback for a capacity-constrained delivery change, including burn-in and inference.
+
+::: {.callout-tip collapse="true" title="Answers to the harder items"}
+CUPED: Var(Y − θX) is minimized at θ = Cov(Y, X)/Var(X), giving Var(Y)(1 − ρ²). OLS weights: proportional to P(X = x) · p(x)(1 − p(x)). Robustness value 0.15: a confounder explaining 15% of the residual variance of both treatment and outcome would reduce the estimate to zero. A customer-level A/B test estimates the direct effect at the experiment’s treated share, not the GTE.
+:::
+
+## Recent papers for your notes
+
+Recent methodology work on causal foundations. For each paper: what it’s about, why it matters for an Amazon interview, and prompts to structure your notes. Summaries are in my own words from abstracts and published descriptions; read the papers for details.
+
+### 1. Imbens (2024), “Causal Inference in the Social Sciences”
+
+- **Source:** *Annual Review of Statistics and Its Application* 11: 123–152. [DOI link](https://doi.org/10.1146/annurev-statistics-033121-114601)
+- **What it is:** a review by a Nobel laureate of how potential-outcome methods reshaped empirical work in the social and biomedical sciences, with a list of open questions.
+- **Why it matters:** a compact map of the field that links Day 1 concepts (estimands, assignment mechanisms) to every design in later days.
+- **Note prompts:** Which designs does Imbens consider most credible and why? What open questions does he list? Which apply to platform experiments?
+
+### 2. Imbens (2024), Nobel Prize lecture
+
+- **Source:** [Nobel lecture PDF](https://nobelprize.org/uploads/2024/11/imbens-lecture.pdf)
+- **What it is:** an essay on how two traditions, randomized-experiment analysis in statistics and econometric identification, evolved separately and then converged, including the 1980s credibility crisis in econometrics.
+- **Why it matters:** gives you the intellectual history behind the “credibility revolution”, useful for framing answers about why design beats modelling.
+- **Note prompts:** What caused the credibility crisis? How did the potential-outcomes and econometric traditions merge?
+
+### 3. Cinelli, Feller, Imbens, Kennedy, Magliacane & Zubizarreta (2025), “Challenges in Statistics: A Dozen Challenges in Causality and Causal Inference”
+
+- **Source:** arXiv:2508.17099, submitted to *Statistical Science*. [arXiv](https://arxiv.org/abs/2508.17099v1)
+- **What it is:** leading methodologists lay out twelve open research challenges in causal inference, starting from a working definition of the field.
+- **Why it matters:** tells you where the frontier is; mentioning one of these challenges and how it shows up at Amazon signals depth.
+- **Note prompts:** List the twelve challenges. Pick two relevant to marketplaces (interference, heterogeneity, long-run effects?) and write how you’d approach each.
+
+### 4. Athey, Chetty & Imbens, “Using Experiments to Correct for Selection in Observational Studies”
+
+- **Source:** arXiv:2006.09676 (revised May 2025).
+- **What it is:** combines a short experiment with a large observational dataset: the experiment measures selection bias in a short-run outcome, which is then used to correct observational estimates of long-run effects.
+- **Why it matters:** Amazon has many short experiments and huge observational logs; this is a principled way to combine them.
+- **Note prompts:** What assumption links the bias in short-run and long-run outcomes? When would it fail? How does it relate to the surrogate index (Day 8)?
+
+## Roth & Hull explanations: the clearest framing of Day 1
+
+**Source:** Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull. Chapters 1, 4 and 5: [Ch. 1](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter1/Chapter1_v1_handout.pdf) · [Ch. 4](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter4/Chapter4_v1_handout.pdf) · [Ch. 5](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter5/Chapter5_v1_handout.pdf). Released under the MIT License; summarized here in my own words with attribution.
+
+### 1. Four layers: sample, estimator, estimand, target parameter
+
+Roth and Hull separate every empirical question into four objects:
+
+| Layer | Meaning | College example from the slides |
+| --- | --- | --- |
+| Sample | The data you actually have | A survey of Brown and URI graduates |
+| Estimator | A function of the sample | Difference in surveyed graduates’ mean earnings |
+| Estimand | The same function computed on the whole population’s observable data | Difference in mean earnings of all Brown vs. all URI graduates |
+| Target parameter | What you actually want | The causal effect of attending Brown instead of URI |
+
+Going from estimator to estimand is **statistical inference** (sampling uncertainty). Going from estimand to target parameter is **identification** (the counterfactual problem). Data alone can never answer the second step; it always needs assumptions.
+
+**Why this helps in interviews:** when someone raises a concern, say which layer it belongs to. “The confidence interval is wide” is an inference problem, fixed by more data or variance reduction. “Heavy shoppers self-select into Prime” is an identification problem: more data won’t fix it, only a better design will. Mixing the two is one of the most common mistakes candidates make.
+
+### 2. Why identification is hard, in one line
+
+The causal effect of Brown for Brown students needs E\[Y(0) | D = 1\], the URI earnings of Brown students, which no dataset contains because Brown students never attended URI. Randomization works because it makes E\[Y(0) | D = 1\] equal to E\[Y(0) | D = 0\], which is observable. This is the same selection-bias term as Section 2 of this lesson, seen from the counterfactual side.
+
+### 3. Regression in an experiment is just a difference in means
+
+With a binary treatment, E\[Y | D = d\] = E\[Y | D = 0\] + (E\[Y | D = 1\] − E\[Y | D = 0\]) × d. The conditional mean is *exactly* linear in d, so the OLS slope equals the difference in means, the ATE estimate in an RCT. OLS is then a convenient way to get the estimate and its standard error, with no linearity assumption needed. (Their example: the WorkAdvance job-training experiment run by MDRC.)
+
+**Regressions as approximations.** When the conditional mean isn’t linear, OLS still gives the best linear approximation to it in mean-squared error. This is why Section 4’s warning matters: with controls, a regression coefficient is a particular weighted summary, not automatically the effect you want.
+
+### 4. Omitted variable bias as “two correlations”
+
+Short-regression coefficient = coefficient you wanted + (effect of the omitted variable on Y) × (slope from regressing the omitted variable on D). Roth and Hull’s plain-language rule:
+
+- OVB is large only if the omitted variable is **both** strongly related to the outcome **and** strongly related to treatment.
+- With other controls included, both relationships are measured **after partialling out those controls**.
+- If either relationship is zero, there is no bias; the bias is positive exactly when the two relationships have the same sign.
+
+**Interview use:** when asked “what could bias this?”, name a specific omitted variable and argue both relationships and their signs. That’s more convincing than a generic “there might be confounders”.
+
+## References
+- Borusyak, K., & Hull, P. (2024). Negative weights are no concern in design-based specifications. *AEA Papers and Proceedings*, 114, 597–600.
+- Hull, P. *Applied Econometrics II* lecture slides (Brown University, 2026) and *A Crash Course in Design-Based Econometrics* (2025). Summarized in our own words.
+- Roth, J., & Sant'Anna, P. H. C. (2023). When is parallel trends sensitive to functional form? *Econometrica*, 91(2), 737–747.
+
+- Angrist, J. D. (1998). Estimating the labor market impact of voluntary military service using Social Security data on military applicants. *Econometrica*, 66(2), 249–288.
+- Aronow, P. M., & Samii, C. (2017). Estimating average causal effects under general interference, with application to a social network experiment. *Annals of Applied Statistics*, 11(4), 1912–1947.
+- Athey, S., Chetty, R., & Imbens, G. W. Using experiments to correct for selection in observational studies. arXiv:2006.09676 (revised 2025).
+- Cinelli, C., Feller, A., Imbens, G., Kennedy, E., Magliacane, S., & Zubizarreta, J. (2025). Challenges in statistics: A dozen challenges in causality and causal inference. arXiv:2508.17099.
+- Cinelli, C., & Hazlett, C. (2020). Making sense of sensitivity: Extending omitted variable bias. *Journal of the Royal Statistical Society: Series B*, 82(1), 39–67.
+- Deng, A., Xu, Y., Kohavi, R., & Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. *Proceedings of WSDM 2013*, 123–132.
+- Freedman, D. A. (2008). On regression adjustments to experimental data. *Advances in Applied Mathematics*, 40(2), 180–193.
+- Imai, K., Keele, L., & Tingley, D. (2010). A general approach to causal mediation analysis. *Psychological Methods*, 15(4), 309–334.
+- Imbens, G. W. (2024). Causal inference in the social sciences. *Annual Review of Statistics and Its Application*, 11, 123–152.
+- Imbens, G. W. (2024). Nobel Prize lecture in economic sciences (delivered 2021, published by the Nobel Foundation).
+- Johari, R., Li, H., Liskovich, I., & Weintraub, G. Y. (2022). Experimental design in two-sided platforms: An analysis of bias. *Management Science*, 68(10), 7069–7089.
+- Lee, D. S. (2009). Training, wages, and sample selection: Estimating sharp bounds on treatment effects. *Review of Economic Studies*, 76(3), 1071–1102.
+- Lin, W. (2013). Agnostic notes on regression adjustments to experimental data: Reexamining Freedman's critique. *Annals of Applied Statistics*, 7(1), 295–318.
+- Oster, E. (2019). Unobservable selection and coefficient stability: Theory and evidence. *Journal of Business & Economic Statistics*, 37(2), 187–204.
+- Pearl, J. (2009). *Causality: Models, Reasoning, and Inference* (2nd ed.). Cambridge University Press.
+- Roth, J., with Hull, P. *Econ 1630: Applied Econometrics* lecture slides, Brown University. [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github) (MIT License).
+- Rubin, D. B. (1974). Estimating causal effects of treatments in randomized and nonrandomized studies. *Journal of Educational Psychology*, 66(5), 688–701.
+- Słoczyński, T. (2022). Interpreting OLS estimands when treatment effects are heterogeneous: Smaller groups get larger weights. *Review of Economics and Statistics*, 104(3), 501–509.

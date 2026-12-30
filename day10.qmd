@@ -1,0 +1,339 @@
+---
+title: "Day 10 — Job talk, Leadership Principles, and a full mock interview"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day10_capstone_drill.py`](code/day10_capstone_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+Day 10 puts everything together under interview conditions: a job talk that lands with economists and product leaders, behavioural answers built on Amazon's Leadership Principles, and a full mock loop scored against a rubric. Budget 6–7 hours: about 2 for the talk, 2 for the story bank, and 3 for the mock loop and debrief.
+
+::: {.callout-note}
+**On the interview process.** What follows describes how economist loops at Amazon are commonly structured. Formats change and differ across teams, so confirm the schedule, the talk length, and which Leadership Principles each interviewer covers with your recruiter.
+:::
+
+## 1. The job talk
+
+Economist candidates usually present research to a mixed audience: economists who will probe identification, and scientists or product managers who care whether you can turn a question into a decision. The talk is also a work sample: it shows how you would present an analysis to leadership.
+
+### Theory: what the talk is testing
+
+| What they assess | What it looks like in the talk | Day it draws on |
+| --- | --- | --- |
+| Question selection | A question with stakes, stated in one sentence a non-economist understands | 9 (case framework) |
+| Identification | The comparison that makes the estimate causal, and why it is credible | 1, 3–5 |
+| Technical depth | Estimation and inference choices you can defend under questioning | 2–8 |
+| Judgement | Which threats matter, which robustness checks change minds | 3–5 |
+| Communication | Bottom line first, one idea per slide, numbers in meaningful units | 9 (Section 5) |
+| Translation | How the method or finding would apply to an Amazon problem | All |
+
+### Structure for a 45-minute slot
+
+| Minutes | Part | Content |
+| --- | --- | --- |
+| 0–3 | Hook and answer | The question, why it matters, and the headline result with its magnitude |
+| 3–8 | Setting and data | Institutions and data in plain words; one figure of raw data |
+| 8–18 | Design | The identifying comparison, the estimand, the assumption it needs; the "killer plot" (event study, RD plot, first stage) |
+| 18–28 | Results | Main estimate, then two or three results that rule out the leading alternative explanations |
+| 28–33 | Robustness and limits | The checks a skeptic would ask for, and what the design cannot answer |
+| 33–36 | Amazon translation | One slide: where the same question or method appears at Amazon and what you would do there |
+| 36–45 | Questions | Planned backup slides for the six questions you expect |
+
+Rules that make the structure work:
+
+- **Say the answer early.** By minute 3 the audience should know the result and its size: "Delivery speed raises spending: one day faster raises orders by about 4%."
+- **One idea per slide, titled with the claim.** "Pre-trends are flat for 12 quarters" beats "Event study".
+- **Magnitudes over stars.** Translate coefficients into units the audience feels: dollars, customers, percentage points of a familiar baseline.
+- **Pre-empt the identification question.** State the assumption and show the evidence before anyone asks.
+- **Backup slides** for each likely question: alternative estimators, clustering, heterogeneity, power, data construction.
+
+### Handling questions
+
+| Type of question | Good response |
+| --- | --- |
+| Identification challenge ("isn't this just selection on X?") | Restate it to show you understand, give the evidence that addresses it, and concede what it cannot rule out |
+| Clarification | Answer briefly, then return to your place |
+| A point you have not considered | "I haven't checked that. My guess is it would push the estimate toward X because Y; here is how I'd test it." Never bluff. |
+| Hostile or repeated challenge | Stay calm, answer once with evidence, then offer to take it offline. Disagreeing respectfully is itself a Leadership Principle. |
+| "How would this apply at Amazon?" | Map your design to a concrete Amazon decision and name the data you would need |
+
+### Applied: adding the Amazon translation slide
+
+Suppose the talk is about the effect of minimum wage changes on restaurant employment, using a staggered DiD across counties.
+
+- **Same question at Amazon:** the effect of a fulfillment-center wage increase on turnover and productivity (Day 9, Case 3).
+- **Same design:** staggered adoption across sites, with heterogeneity-robust estimators and not-yet-treated controls (Day 3).
+- **What changes:** Amazon observes individual workers and shifts, so the analysis can separate hiring, retention, and productivity margins, and can run randomized pilots where operations allow.
+- **What I would deliver:** the cost per avoided separation, compared with recruiting and training costs.
+
+**How to say it:** "The same staggered design I used for county wage changes applies directly to site-level wage changes at Amazon. With worker-level data I could separate retention from hiring and translate the result into cost per avoided separation, which is the number the decision needs."
+
+## 2. Leadership Principles and the STAR method
+
+Every interviewer in an Amazon loop typically covers one or two Leadership Principles (LPs) with behavioural questions, alongside any technical content. Behavioural answers are scored seriously; strong technical candidates are rejected for weak LP answers.
+
+### Theory: the principles and what they mean for an economist
+
+Amazon publishes 16 Leadership Principles (Amazon, n.d.). The right column gives the kind of economist story that fits each.
+
+| Principle | What it asks for | Economist story that fits |
+| --- | --- | --- |
+| Customer Obsession | Start from the customer and work backwards | An analysis you reframed around what the end user of the result needed |
+| Ownership | Act for the long term; never say "that's not my job" | Fixing a data or pipeline problem that was not yours to fix |
+| Invent and Simplify | Seek new ideas and simplify | A simpler design or estimator that replaced a complex one |
+| Are Right, A Lot | Strong judgement; seek diverse views to disconfirm beliefs | A time you changed your conclusion when evidence went against you |
+| Learn and Be Curious | Always learning | Learning a new method (DML, synthetic control) to answer a question properly |
+| Hire and Develop the Best | Raise the bar; coach others | Mentoring a student or RA, or improving a team's methods |
+| Insist on the Highest Standards | High bar for quality; fix defects | Catching an error before it went out, or refusing to publish a fragile result |
+| Think Big | Bold direction that inspires | Turning a narrow question into a research agenda or a reusable tool |
+| Bias for Action | Speed matters; many decisions are reversible | Shipping a good-enough answer on time, with a plan to refine it |
+| Frugality | Accomplish more with less | Getting identification from existing data instead of a costly new collection |
+| Earn Trust | Listen, speak candidly, be vulnerable | Owning a mistake in front of a coauthor, advisor, or stakeholder |
+| Dive Deep | Stay connected to details; audit frequently | Tracing an implausible number down to a data bug |
+| Have Backbone; Disagree and Commit | Challenge decisions you disagree with, then commit fully | Pushing back on a specification or claim, then committing to the group decision |
+| Deliver Results | Deliver on key inputs, with quality and on time | Meeting a hard deadline (job-market paper, report) despite a setback |
+| Strive to be Earth's Best Employer | Create a safer, more productive, more inclusive environment | Making a team, class, or lab more inclusive or effective |
+| Success and Scale Bring Broad Responsibility | Consider secondary effects of your work | Flagging fairness or distributional effects of a policy or model |
+
+**STAR.** Structure every answer as **S**ituation (one or two sentences), **T**ask (your responsibility), **A**ction (what *you* did, in detail, the longest part), and **R**esult (quantified outcome, and what you learned). Aim for about two minutes, then expect follow-ups ("What would you do differently?", "What did your advisor say?", "How did you know it worked?").
+
+Common failures:
+
+- **"We" instead of "I".** Interviewers need your contribution. Say what the team did once, then what you did.
+- **No result, or an unquantified one.** "It went well" is not a result; "the estimate changed from 8% to 3% and the paper's conclusion changed" is.
+- **Hypotheticals.** "I would…" answers a different question. Use real past events.
+- **Same story for every principle.** Build a bank so each principle has its own primary story.
+- **Stories with no tension.** The best stories involve a real trade-off, disagreement, or mistake.
+
+### Applied: building your story bank
+
+Write eight to ten stories, each tagged with two or three principles, so every principle is covered at least twice. A PhD gives plenty of material: the dissertation's hardest data problem, a disagreement with an advisor or coauthor, a referee report that changed your analysis, a missed or nearly missed deadline, teaching or mentoring, an RA or industry project, and a time a result went against what you hoped.
+
+| Story (one line) | Primary principles | Secondary | Number in the result |
+| --- | --- | --- | --- |
+| *Your story 1* |  |  |  |
+| *Your story 2* |  |  |  |
+| ... |  |  |  |
+
+Worked example, written in STAR form (an illustration, not your story: replace it with your own):
+
+> **Situation.** Two months before a conference deadline, my DiD estimate of a program's effect was 8% and significant.
+> **Task.** I was responsible for the empirical analysis and for the paper's main claim.
+> **Action.** The estimate looked large relative to the mechanism, so I checked the event study and found pre-trends in the earliest adopting cohort. Adoption was staggered, so I re-estimated with Callaway–Sant'Anna using not-yet-treated controls, and traced the early cohort's pre-trend to a data merge that dropped small units. I fixed the merge and told my coauthors before the deadline, with both versions side by side.
+> **Result.** The corrected estimate was 3% (95% CI 1% to 5%). We reframed the paper around a smaller but credible effect; a referee later singled out the robustness section. Since then I build the event study before running any pooled regression.
+
+This one story serves Dive Deep, Insist on the Highest Standards, and Earn Trust.
+
+**How to say it:** "Situation in two sentences, my task, then most of the time on what I did and why, ending with a number and what I learned. If they want more, they'll ask."
+
+## 3. The full mock interview
+
+Run this as a real loop: book the time, have a friend or colleague play interviewer (or record yourself), and do not look at notes. Each round below is 45–60 minutes.
+
+### The loop
+
+| Round | Format | Content | Draws on |
+| --- | --- | --- | --- |
+| 1 | Job talk | 35 minutes of talk plus 10 of questions | Section 1 |
+| 2 | Causal inference | Design and identification for two business problems; LPs: Dive Deep, Are Right A Lot | Days 1, 3–5 |
+| 3 | Experimentation and ML | An A/B testing problem and a causal-ML question; LPs: Insist on the Highest Standards, Learn and Be Curious | Days 2, 6–7 |
+| 4 | Business case and coding | One open case, one SQL or Python task; LPs: Customer Obsession, Bias for Action | Days 8–9 |
+| 5 | Behavioural (bar-raiser style) | Five or six LP questions with deep follow-ups; one short technical probe | Section 2 |
+
+### Question set for the mock
+
+Pick two from each block; the interviewer should push with "why?" and "what if that assumption fails?".
+
+**Round 2: causal inference**
+
+1. Prime members spend more than non-members. Estimate the causal effect of Prime on spending, and say which estimand leadership needs. (Day 1 Q1)
+2. A returns-policy change launched in Germany only. Was it good for the business? (Days 3, 5)
+3. Seller badges are awarded above a 4.5-star rating. Estimate the badge's effect on sales, including what to do about rating manipulation. (Day 4)
+4. A loyalty program had self-selected members with poor overlap. What can you credibly say? (Day 5)
+
+**Round 3: experimentation and ML**
+
+1. Size a test of a checkout change at a 5% baseline conversion with a 1% relative MDE, and explain how you would shorten it. (Day 2)
+2. A marketplace pricing tool is randomized across sellers. What goes wrong and how do you redesign? (Days 1–2)
+3. Marketing wants to send coupons to the customers most likely to churn. Respond. (Days 6–7)
+4. Explain DML to an economist and then to a product manager. (Day 7)
+
+**Round 4: case and coding**
+
+1. Should Amazon lower its free-shipping threshold? (Day 9 Case 2)
+2. How many units of a new private-label product should we order, and at what price? (Day 8)
+3. SQL: the share of customers who place a second order within 30 days of the first, by signup month. (Day 9)
+4. Python: given an experiment's data, check SRM, estimate the effect with CUPED, and state the annual dollar impact. (Section 4 of this chapter)
+
+**Round 5: behavioural**
+
+1. Tell me about a time you were wrong about an analysis. (Are Right, A Lot; Earn Trust)
+2. Tell me about a time you disagreed with a senior person. (Have Backbone; Disagree and Commit)
+3. Tell me about a time you had to deliver with incomplete data. (Bias for Action; Deliver Results)
+4. Tell me about the most complex analysis you have simplified for a non-technical audience. (Invent and Simplify; Customer Obsession)
+5. Tell me about a time you found a problem nobody asked you to look for. (Ownership; Dive Deep)
+6. Tell me about a time you raised the bar on someone else's work. (Insist on the Highest Standards; Hire and Develop the Best)
+
+### Rubric
+
+Score each round from 1 to 4 on each dimension. A "hire" signal typically needs mostly 3s with no 1s; one 4 does not offset a 1.
+
+| Dimension | 1: Not yet | 2: Developing | 3: Strong | 4: Exceptional |
+| --- | --- | --- | --- | --- |
+| Problem framing | Jumps to a method | Names the method, then the question | States the decision and the estimand first | Reframes the question to a more useful one, and says why |
+| Identification | No clear comparison | Names a design; vague on its assumption | States the assumption precisely and how to check it | Anticipates the strongest threat and offers a second design as a cross-check |
+| Technical depth | Errors in core concepts | Correct but shallow | Correct with the right details (inference, estimator choice) | Knows the frontier and its limits (for example TWFE failures, honest inference) |
+| Business judgement | No link to the decision | Mentions the business at the end | Sizes stakes, guardrails, and trade-offs | Turns the analysis into a recommendation with expected value and a plan to verify |
+| Communication | Rambling; buries the answer | Clear but unstructured | Signposted; bottom line first; plain language | Adapts depth to the listener in real time |
+| Leadership Principles | Hypotheticals; "we" | Real story, thin on actions or results | STAR with clear personal actions and a quantified result | Shows tension, learning, and judgement under follow-ups |
+| Coding | Cannot produce working code | Works with hints | Correct, readable, checks edge cases | Correct first time, explains complexity and traps unprompted |
+
+### Applied: running the debrief
+
+After the mock, for each round: (1) record the scores and one piece of evidence for each, (2) pick the two lowest-scoring dimensions overall, and (3) re-drill them with the matching practice questions from Days 1–9. Re-record two behavioural answers the next day and compare. The goal is not a perfect loop; it is no 1s and a clear, repeatable structure in every answer.
+
+**How to say it** (opening any technical round): "Let me make sure I understand the decision, then I'll say what I'd estimate, how I'd identify it, the main risk, and what I'd recommend."
+
+## 4. End-to-end case: one experiment, presented as you would in the loop
+
+This short case is the Round 4 Python task, solved in the order you would present it. The drill in Section 7 produces every number.
+
+**Prompt:** "A redesigned checkout ran for four weeks on 400,000 customers, randomized 50/50. Here is the data. Should we launch? The feature costs $150 million a year to run."
+
+1. **Validity first.** Arms are 199,404 and 200,596. The sample-ratio chi-square is 3.55, p = 0.059. That is not a clear failure but it is close enough to check the assignment and logging before trusting anything (Day 2 Section 3). Suppose the check finds nothing; proceed, and say so.
+2. **Headline estimate.** Difference in means in 4-week spend per customer: $0.66 (SE 0.18), 95% CI $0.31 to $1.01.
+3. **Precision.** CUPED on pre-period spend (ρ = 0.77) cuts the variance by 59%: $0.85 (SE 0.11), 95% CI $0.63 to $1.08. The point estimate moves within the original interval, as it should; CUPED changes precision, not the estimand.
+4. **Pre-registered heterogeneity.** Non-Prime $0.97 (SE 0.15), Prime $0.71 (SE 0.18); the difference, $0.26 (SE 0.23), is not significant. Do not claim the effect differs by Prime status on this evidence, even though the simulation's true effects do differ: the test is underpowered for the interaction.
+5. **Decision.** With 60 million eligible customers, 13 four-week periods a year, and a 25% contribution margin, the estimate is worth about $166 million a year (95% range $123 million to $210 million) against $150 million in cost. Break-even is $0.77 per customer per period, inside the confidence interval.
+6. **Recommendation.** "Launch, because the expected value is positive, but the case rests on the effect being above $0.77, which the data cannot guarantee. Keep a 5% holdout for two quarters; if the holdout estimate falls below break-even, roll back. Separately, fix whatever produced the borderline sample-ratio test."
+
+**How to say it (30 seconds):** "Assignment looks fine but borderline, so I'd check logging first. With CUPED the effect is about 85 cents per customer per period, worth roughly $166 million a year against $150 million in cost, but break-even sits inside the interval. I'd launch with a holdout and a clear rollback threshold rather than treat this as a sure win."
+
+## 5. The last-day plan
+
+| When | What |
+| --- | --- |
+| Day before | Run the talk once, timed. Read your story bank aloud. Review the one-line "How to say it" from each day. Sleep. |
+| Morning of | Skim the rubric. Prepare paper, a pen, water, and a working setup for coding (editor, SQL environment). |
+| Before each round | One breath: "decision, estimand, design, risk, recommendation." |
+| After each round | Two lines of notes, then let it go; each interviewer scores independently. |
+| After the loop | Send thanks to the recruiter, and write down every question while you remember it. |
+
+## 6. Practice questions with model answers
+
+Answer each aloud, then open the model answer.
+
+**Q1 (medium).** "Walk me through your job-market paper in two minutes."
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Question in one sentence, why it matters, the data, the identifying comparison and its assumption, the headline result with magnitude and interval, one robustness result that rules out the main alternative, and one sentence on where the same idea applies at Amazon. Practise with a timer; two minutes is about 300 words. Stop and let them ask; the follow-ups are where you show depth.
+:::
+
+**Q2 (medium).** "Tell me about a time you disagreed with your advisor."
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Use STAR with tension and resolution. Situation and task briefly; action: what the disagreement was about (for example a specification or the paper's main claim), the evidence you gathered rather than the argument you made, how you raised it, and how the decision was made. Result: what was decided, whether you committed fully once it was, and what you learned. Avoid stories where you were simply right and the advisor was wrong; show judgement about when to push and when to commit (Have Backbone; Disagree and Commit).
+:::
+
+**Q3 (high).** An interviewer says your identification strategy is invalid because of a confounder you had not considered. What do you do?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Restate the concern to confirm you understand it. Assess it on the spot: through what channel would it bias the estimate, and in which direction? Say what evidence you have (placebo tests, pre-trends, balance on related observables) and what would test it directly. If it is a real hole, say so: "That's a fair point I haven't addressed; it would bias me upward if X, and I'd check it with Y." Conceding a valid point under pressure scores better than defending an indefensible one (Are Right, A Lot; Earn Trust).
+:::
+
+**Q4 (high).** "We have two weeks to decide whether to roll back a feature that may be hurting sellers. How do you approach it?"
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Clarify the decision and the cost of each error: wrongly rolling back a good feature vs. keeping a harmful one; if harm to sellers is costly and the change is reversible, the bar for rollback is lower (Bias for Action). Use what exists: the launch's experiment if any, a holdout, or a DiD on seller cohorts exposed at different times. Define seller-health metrics (sales, exits, prices) and the threshold that triggers rollback. Deliver a preliminary answer within days with its uncertainty, and a plan to refine. State what you would not be able to answer in two weeks (long-run exit effects) and how you would track it.
+:::
+
+**Q5 (high).** Score this answer against the rubric: "I'd run a regression of sales on the badge with controls and cluster by seller."
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Problem framing 1–2: no decision or estimand. Identification 1: no comparison stated; the badge is awarded above a rating threshold, so the natural design is an RD at the cutoff, with manipulation checks because sellers can influence ratings. Technical depth 2: clustering is right but irrelevant if the design is wrong. Business judgement 1. A stronger answer: "The decision is whether the badge drives sales, so the estimand is its effect for sellers near the threshold. I'd use an RD at 4.5 stars, check the density of ratings for manipulation, use a donut or DD-RD if needed, and report the effect in sales per seller-month."
+:::
+
+## 7. Coding drill: the capstone experiment
+
+This 30-minute drill produces every number in Section 4. It uses numpy and scipy only; the script is `code/day10_capstone_drill.py`.
+
+```{.python}
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(10)
+n = 400_000                                   # customers in a 4-week checkout test
+prime = rng.binomial(1, 0.45, n)
+pre = rng.gamma(2.0, 30, n) * (1 + 0.8 * prime)          # pre-period 4-week spend ($)
+d = rng.binomial(1, 0.5, n)
+# true effect: +$1.20 per customer for non-Prime, +$0.30 for Prime
+tau = np.where(prime == 1, 0.30, 1.20)
+y = np.maximum(5 + 0.7 * pre + rng.normal(0, 40, n) + tau * d, 0)
+
+# 1. Sample ratio mismatch
+n1, n0 = d.sum(), n - d.sum()
+chi2 = (n1 - n / 2) ** 2 / (n / 2) + (n0 - n / 2) ** 2 / (n / 2)
+print(f"SRM chi2 = {chi2:.2f}, p = {stats.chi2.sf(chi2, 1):.3f}")
+
+# 2. Difference in means
+def diff(yv):
+    est = yv[d == 1].mean() - yv[d == 0].mean()
+    se = np.sqrt(yv[d == 1].var(ddof=1) / n1 + yv[d == 0].var(ddof=1) / n0)
+    return est, se
+est, se = diff(y)
+
+# 3. CUPED with pre-period spend
+theta = np.cov(y, pre)[0, 1] / pre.var(ddof=1)
+est_c, se_c = diff(y - theta * (pre - pre.mean()))
+
+# 4. Pre-registered heterogeneity by Prime status (see the script)
+# 5. Annual value vs. cost
+customers, periods, margin, cost = 60_000_000, 13, 0.25, 150_000_000
+annual = lambda x: x * customers * periods * margin
+print(f"Annual ${annual(est_c)/1e6:,.0f}M; break-even ${cost / (customers * periods * margin):.3f}")
+```
+
+**Results from a test run (seed 10)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| Arms / SRM test | 199,404 vs. 200,596; χ² = 3.55, p = 0.059 | Borderline: check logging before trusting results |
+| Difference in means | 0.660 (SE 0.177), CI [0.313, 1.006] | Valid but imprecise |
+| CUPED (ρ = 0.77) | 0.854 (SE 0.113), CI [0.632, 1.076] | Variance ratio 0.41: same estimand, much tighter |
+| Non-Prime / Prime | 0.968 (0.148) / 0.713 (0.175) | Difference 0.255 (SE 0.229), z = 1.11: not detectable |
+| True average effect | 0.794 | Inside the CUPED interval |
+| Annual value vs. cost | $166M (range $123M to $210M) vs. $150M | Break-even $0.769 lies inside the interval |
+
+**Extensions**
+
+1. Remove the `prime` term from `pre` so the covariate is less predictive, and watch the CUPED gain shrink as ρ falls.
+2. Make the arms 51/49 by changing the assignment probability, and see how fast the SRM test flags it.
+3. Compute the sample size needed to detect the true Prime vs. non-Prime gap (0.9) with 80% power, using the CUPED variance.
+4. Write the memo's first paragraph from these numbers in under 120 words.
+
+## 8. Self-check quiz
+
+You are ready if you can do 8 of these 10 without notes.
+
+- ☐ Give your job talk's headline result, with magnitude, in one sentence.
+- ☐ Name your talk's identifying assumption and the single best piece of evidence for it.
+- ☐ List the six questions you expect after your talk and point to the backup slide for each.
+- ☐ Name all 16 Leadership Principles.
+- ☐ For each principle, name the story from your bank that covers it.
+- ☐ Tell your "time you were wrong" story in STAR form in under two minutes, ending with a number.
+- ☐ Explain the four rubric levels for "Identification".
+- ☐ Present the Section 4 case in 30 seconds.
+- ☐ Say what you do when an interviewer finds a real hole in your design.
+- ☐ Name the two lowest-scoring dimensions from your mock and the drills you used to fix them.
+
+::: {.callout-tip collapse="true" title="Answers to the checkable items"}
+The 16 principles: (1) Customer Obsession, (2) Ownership, (3) Invent and Simplify, (4) Are Right, A Lot, (5) Learn and Be Curious, (6) Hire and Develop the Best, (7) Insist on the Highest Standards, (8) Think Big, (9) Bias for Action, (10) Frugality, (11) Earn Trust, (12) Dive Deep, (13) Have Backbone; Disagree and Commit, (14) Deliver Results, (15) Strive to be Earth's Best Employer, (16) Success and Scale Bring Broad Responsibility. Section 4 in 30 seconds: assignment borderline, check logging; CUPED effect about $0.85 per customer-period, worth about $166 million a year against $150 million in cost; break-even inside the interval, so launch with a holdout and a rollback threshold.
+:::
+
+## References
+
+- Amazon. (n.d.). *Leadership Principles*. [amazon.jobs/content/en/our-workplace/leadership-principles](https://www.amazon.jobs/content/en/our-workplace/leadership-principles)
+- Bryar, C., & Carr, B. (2021). *Working Backwards: Insights, Stories, and Secrets from Inside Amazon*. St. Martin's Press.
+- Deng, A., Xu, Y., Kohavi, R., & Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. *Proceedings of WSDM 2013*, 123–132.
+- Kohavi, R., Tang, D., & Xu, Y. (2020). *Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing*. Cambridge University Press.
+- Callaway, B., & Sant'Anna, P. H. C. (2021). Difference-in-differences with multiple time periods. *Journal of Econometrics*, 225(2), 200–230.

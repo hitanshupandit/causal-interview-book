@@ -1,0 +1,430 @@
+---
+title: "Day 2 — A/B testing at scale"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day02_drill.py`](code/day02_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist. Each section gives the formal result, an “Applied” part with an Amazon-style case, and a “How to say it” line. It builds on Day 1, Sections 3 and 7. Budget 5–6 hours.
+
+## 1. Experiment design and power
+
+Most failed experiments fail at design: the wrong unit, a metric that doesn’t capture value, or too little power to detect the effect that matters.
+
+### Theory
+
+**Five design decisions, made before launch:**
+
+1. **Randomization unit.** Customer, session, seller, product, region, or time block. Choose the coarsest unit that contains interference (Day 1, Section 7) and matches how treatment is experienced; a customer who sees different prices across sessions is a broken experiment.
+2. **Overall evaluation criterion (OEC).** One primary metric, ideally a short-run proxy for long-run value (for example, revenue or contribution margin per customer over the test window). Pre-register it.
+3. **Guardrail metrics.** Metrics that must not degrade: latency, return rate, customer service contacts, delivery promise accuracy, seller fees.
+4. **Minimum detectable effect (MDE).** The smallest effect worth acting on, set from the business case (cost of launch, opportunity cost of traffic), not from what the data happen to support.
+5. **Duration.** Whole weeks to cover day-of-week cycles; long enough for power and for novelty to fade.
+
+**Power.** For a two-sided test of size α with power 1 − β, equal arms, and outcome variance σ²:
+
+$$
+n_{\text{per arm}} = \frac{2\,(z_{1-\alpha/2} + z_{1-\beta})^2\,\sigma^2}{\delta^2}
+$$
+
+With α = 0.05 and power 0.8, (1.96 + 0.84)² ≈ 7.85, giving n ≈ 16σ²/δ². For a conversion rate p, σ² = p(1 − p). Unequal splits cost power: with fraction k treated, variance scales with 1/k + 1/(1 − k), minimized at k = 0.5.
+
+**Ratio metrics and the delta method.** When the unit of randomization (customer) differs from the unit in the metric’s denominator (sessions, orders), the metric is a ratio of means, R = Ȳ/N̄, and observations within a customer are correlated. A session-level t-test understates variance. The delta method gives:
+
+$$
+\operatorname{Var}(\hat R) \approx \frac{1}{n\,\bar N^2}\left(\sigma_Y^2 - 2R\,\sigma_{YN} + R^2\sigma_N^2\right)
+$$
+
+where Y and N are per-customer totals. Equivalent alternatives: cluster-robust standard errors at the customer level, or a customer-level bootstrap.
+
+### Applied: sizing a conversion test
+
+Baseline conversion is 5% and the MDE is a 2% relative lift (0.1 percentage point).
+
+- σ² = 0.05 × 0.95 = 0.0475; δ = 0.001
+- n ≈ 16 × 0.0475 / 0.000001 = **760,000 visitors per arm**
+- At 200,000 eligible visitors per day split 50/50, that is about 8 days; round up to **2 full weeks** for weekly cycles and novelty.
+
+If leadership wants a 1% MDE, n quadruples (n ∝ 1/δ²): halving the MDE costs four times the traffic. This trade-off is often the most useful thing to tell a product team.
+
+**How to say it:** “Before running it, I’d fix the unit, the primary metric, guardrails, and an MDE tied to the business case. At a 5% baseline, a 2% relative lift needs about 760,000 users per arm, so two weeks; if the metric is per session, I’d use the delta method or cluster by customer.”
+
+## 2. Variance reduction
+
+Cutting variance is equivalent to buying traffic: a 50% variance reduction halves the sample needed. Every technique here keeps the estimand fixed; only precision changes.
+
+### Theory
+
+**CUPED / regression adjustment.** With a pre-period covariate X independent of assignment, Ỹ = Y − θ(X − X̄), θ = Cov(Y, X)/Var(X), and Var(Ỹ) = Var(Y)(1 − ρ²). With several covariates, regress Y on them (pooled across arms) and use the residual, or use the Lin interacted estimator. Machine-learned predictions of Y from pre-period features can serve as X (often called CUPAC); they remain valid as long as they use pre-treatment data only.
+
+**Stratification.** Randomizing within strata (country, device, spending tier) guarantees balance on stratum shares and removes between-stratum variance. **Post-stratification** (reweighting stratum-level differences after the fact) achieves almost the same gain in large samples. The variance reduction equals the share of outcome variance explained by strata.
+
+**Heavy tails.** Revenue is dominated by a few large buyers. One whale in treatment can swing the estimate. Options:
+
+| Method | What it does | Cost |
+| --- | --- | --- |
+| Winsorize at the 99th or 99.9th percentile | Caps extreme values | Changes the estimand to the effect on capped revenue; set the cap before seeing results, pooled across arms |
+| Log or rank transform | Compresses tails | Estimand becomes a proportional or distributional effect; zeros need care |
+| Trimmed means | Drop extremes | Can bias if treatment affects who is extreme |
+| Use a less skewed proxy (orders, units) | Lower variance | Proxy may not track revenue |
+
+**Which covariate works best?** The pre-period version of the outcome itself, usually with ρ between 0.5 and 0.8 for spending metrics. New customers have no history; set X = 0 with a new-customer indicator, so the adjustment still works for returning customers.
+
+**Assignment probabilities that vary.** If the share treated differs across strata (a ramp-up from 1% to 50% over several days, different allocations by marketplace, or the Oregon health insurance lottery, where larger households had more chances to win), a pooled difference in means confounds treatment with stratum: days with more treatment may also be days with different outcomes (Simpson's paradox). The fix is to control for the strata (ramp period, marketplace). With saturated stratum dummies the coefficient is a variance-weighted average of within-stratum effects (Day 1, Section 4), so if you want the ATE, estimate stratum by stratum and reweight by stratum size (Finkelstein et al., 2012; Kohavi, Tang & Xu, 2020).
+
+**Multi-arm tests and contamination bias.** A/B/n tests are often analysed with one regression, $Y = \sum_k D_k \beta_k + g(W) + u$, with dummies for each arm and stratum fixed effects. When allocation shares differ across strata, each $\beta_k$ is contaminated by the other arms' effects:
+
+$$
+\beta_k = E[\lambda_{kk}(W)\,\tau_k(W)] + \sum_{\ell \neq k} E[\lambda_{k\ell}(W)\,\tau_\ell(W)], \qquad E[\lambda_{kk}] = 1,\; E[\lambda_{k\ell}] = 0
+$$
+
+The own-arm weights are non-negative if the controls span the propensity scores, but the cross-arm weights are not zero stratum by stratum, so arm B's coefficient picks up some of arm C's effect wherever their allocation differs (Goldsmith-Pinkham, Hull & Kolesár, 2024). In their applications the bias is small in a stratified experiment (Project STAR) but can be large in observational regressions. Fixes: estimate each arm against control separately within strata, interact the arm dummies with demeaned stratum indicators, or use their common-weights estimator (the `multe` package).
+
+### Applied: a test that is too noisy
+
+A personalization test needs 1.2 million customers per arm for a 1% revenue MDE, but only 600,000 per arm are available in 3 weeks.
+
+1. CUPED with 8 weeks of pre-period revenue: ρ = 0.65, so variance falls to 1 − 0.42 = 0.58 of the original. Requirement: about 700,000.
+2. Add pre-period sessions and category mix in a regression adjustment: R² rises to 0.50 of variance, requirement about 600,000.
+3. Winsorize revenue at the pre-registered 99.9th percentile for the primary analysis, and report the uncapped result as a secondary one.
+
+The test becomes feasible without changing what it measures, apart from the stated cap.
+
+**How to say it:** “Before asking for more traffic, I’d squeeze variance: CUPED on pre-period revenue, stratification on spending tier, and a pre-registered winsorization cap. That often halves the required sample.”
+
+## 3. Inference pitfalls: multiple testing, peeking, and SRM
+
+A 5% test only has a 5% false-positive rate if you run it once, on one metric, at one pre-set time, with valid assignment. At-scale experimentation violates all four by default.
+
+### Theory
+
+**Multiple testing.** With m independent true nulls each tested at 5%, the chance of at least one false positive is 1 − 0.95ᵐ: 40% at m = 10, 64% at m = 20.
+
+- **Family-wise error rate (FWER)** control: Bonferroni (test at α/m) or Holm’s step-down (uniformly more powerful). Use for a small set of decision metrics.
+- **False discovery rate (FDR)** control: Benjamini–Hochberg. Sort p-values; reject all hypotheses up to the largest k with p₍k₎ ≤ kα/m. Use for exploratory scans of many metrics or segments.
+- The cleanest fix is design: one pre-registered primary metric, a few guardrails, and everything else labelled exploratory.
+
+**Peeking.** Checking p-values daily and stopping at the first p < 0.05 inflates the false-positive rate well above 5% (roughly 20–30% with 20 looks). Valid alternatives:
+
+- **Fixed horizon:** decide n in advance; look only at the end.
+- **Group sequential designs:** a few planned interim looks with spending functions (O’Brien–Fleming spends little α early, preserving power at the end).
+- **Always-valid inference:** mixture sequential probability ratio tests or confidence sequences, which stay valid under continuous monitoring, at some cost in power.
+
+**Sample ratio mismatch (SRM).** Compare observed arm counts to the design with a chi-square test. With 1,000,000 users and a 50/50 design, a 50.3/49.7 split gives χ² = 36, p < 10⁻⁸. Common causes: bot filtering that differs by arm, redirects or crashes that drop treated users, logging that triggers only after treatment content loads. SRM means the arms are no longer comparable; the remedy is to find the bug, not to reweight.
+
+**Winner’s curse.** Among launched experiments selected because they were significant, estimated effects are biased upward, especially when underpowered. Shrink estimates toward zero (empirical Bayes across past experiments) when forecasting impact, and confirm big wins with a replication or holdout.
+
+### Applied: the dashboard with 40 metrics
+
+A team reports that a homepage test “won on 3 of 40 metrics” at p < 0.05, with no change in the primary metric.
+
+- Under the null, about 2 of 40 metrics would be significant by chance, so 3 is not evidence.
+- Applying Benjamini–Hochberg at 10% FDR, none survive unless their p-values are below roughly 0.0025–0.0075.
+- The decision rests on the pre-registered primary metric (null) and guardrails. Recommend no launch, or a follow-up test with one of the three as the pre-registered primary metric if there is a mechanism story for it.
+
+**How to say it:** “With 40 metrics, three hits is what chance delivers. I’d judge it on the pre-registered primary metric, use Benjamini–Hochberg for the rest, and if we need interim looks, use a sequential design instead of peeking.”
+
+## 4. Novelty, long-run effects, and heterogeneity
+
+A two-week test measures a two-week effect on the people in the test. Decisions are about years and about everyone, so the gap between the two needs explicit treatment.
+
+### Theory
+
+**Novelty and primacy.** Novelty: users engage with anything new, so early lift decays. Primacy (change aversion): users initially resist a change, so early effects understate the long run. Diagnose by plotting the daily treatment effect *by days since first exposure*, not by calendar date, which mixes cohorts. A flat cohort-by-exposure profile after the first week suggests the effect has stabilized.
+
+**Learning and equilibrium effects.** Customers learn (a new delivery promise is trusted only once it proves reliable), and sellers and competitors respond (repricing after a fee change). These take months and usually require long-term holdouts.
+
+**Long-term holdouts.** Keep a small share of users (1–5%) out of a launched feature for months. This gives the long-run effect directly, at the cost of withholding the feature. Holdouts of a *bundle* of launches also measure whether individual test wins add up; they often add up to less than the sum, because of overlap and winner’s curse.
+
+**Surrogates.** When waiting is impossible, combine short-run outcomes into a surrogate index that predicts the long-run outcome (detailed on Day 8). The key assumption: treatment affects the long-run outcome only through the surrogates.
+
+**Heterogeneity.** Segment analysis invites false discoveries (Section 3). Discipline:
+
+- Pre-specify a few segments with a mechanism (new vs. returning, mobile vs. desktop, Prime vs. non-Prime).
+- Test the interaction (difference in effects), not separate significance within each segment: “significant in A, not in B” does not mean the effects differ.
+- For data-driven discovery, use honest methods such as causal forests with sample splitting (Day 7), and confirm in a new test.
+
+### Applied: an engagement feature that fades
+
+A “recommended for you” carousel shows +3% clicks in week 1, +1.5% in week 2, +1% in week 3.
+
+1. Re-plot by days since first exposure: first-exposure cohorts show +4% on day 1, falling to +1% by day 10 and flat after. That is novelty, with a stable +1% long-run effect.
+2. Check whether clicks translate into purchases (the OEC); a click lift without purchase lift may just shift browsing.
+3. If launched, keep a 2% holdout for 3 months to confirm the steady-state effect and capture any later learning.
+4. Report the steady-state estimate, not the test-period average, as the forecast.
+
+**How to say it:** “I’d look at effects by days since first exposure to separate novelty from steady state, forecast using the stabilized effect, and keep a long-term holdout to verify it.”
+
+## 5. Analysing cluster and switchback experiments
+
+Day 1 covered why marketplace tests need cluster or switchback designs. This section covers the analysis, where most mistakes happen: too-small standard errors.
+
+### Theory
+
+**Cluster randomization.** With G clusters of size m and intra-cluster correlation ρ, the variance of the difference in means is inflated by the **design effect**:
+
+$$
+\text{DEFF} = 1 + (m - 1)\rho
+$$
+
+Even ρ = 0.01 with m = 10,000 customers per region gives DEFF ≈ 101: 1,000,000 customers in 100 regions carry the information of about 10,000 independent customers. Analysis options:
+
+- Aggregate to cluster means and compare (simple, exact for equal cluster sizes).
+- Individual-level regression with cluster-robust standard errors. With fewer than about 40–50 clusters, these are biased downward; use the wild cluster bootstrap or randomization inference.
+- Pair or stratify clusters on pre-period outcomes before randomizing: with few clusters, this is the biggest precision gain available.
+
+**When to cluster: let the design decide.** Cluster units $i$ and $j$ together only if their scores $X_i\varepsilon_i$ and $X_j\varepsilon_j$ can be correlated, and under randomization that is decided by how assignment was done, not by whether outcomes are correlated (Abadie, Athey, Imbens & Wooldridge, 2023). Three consequences:
+
+- A customer-randomized test needs no clustering by region, even though outcomes are correlated within regions.
+- A **matched-pair** test needs clustering by pair (or pair fixed effects with robust errors). Within a pair assignments are negatively correlated, and unit-level robust errors without pair effects understate the variance by about half under constant effects (de Chaisemartin & Ramirez-Cuellar, 2024).
+- **Stacked** data (the same unit appearing in several stacked datasets, as in stacked DiD) must be clustered by the original unit; duplicating rows leaves the estimate unchanged but shrinks naive standard errors.
+
+Be suspicious if clustering makes standard errors much *smaller*; with few clusters, prefer randomization inference or the wild cluster bootstrap.
+
+**Switchbacks.** Units are (region, time block) cells. Threats and remedies:
+
+| Threat | Remedy |
+| --- | --- |
+| Carryover: block t’s treatment affects block t+1 | Burn-in periods excluded from analysis; longer blocks; test carryover by regressing outcomes on the previous block’s assignment |
+| Serial correlation of outcomes | Randomization inference over the assignment schedule, or HAC standard errors |
+| Time-of-day and day-of-week effects | Balanced schedules; time fixed effects |
+| Few regions | Randomization inference rather than asymptotic tests |
+
+**Block length trade-off.** Shorter blocks give more units and more power but more carryover; longer blocks reduce carryover bias but cut power. Choose the length from how long the system takes to respond (for delivery, how long orders stay in the pipeline).
+
+**Randomization inference.** Fix the observed outcomes, re-draw the assignment schedule many times under the same design, recompute the estimate each time, and compare the actual estimate to this distribution. It is exact under the sharp null and respects whatever dependence the design has.
+
+### Applied: a regional pricing test with 24 regions
+
+A delivery-fee change is randomized across 24 regions (12 treated).
+
+1. Before randomizing, pair regions on 8 weeks of pre-period orders and randomize within pairs.
+2. Primary analysis: regress region-week log orders on treatment with pair and week fixed effects.
+3. Inference: randomization inference over the 2¹² = 4,096 possible within-pair assignments (enumerate all of them), not cluster-robust standard errors with 24 clusters.
+4. Report the minimum detectable effect honestly; with 24 regions, the test may only detect effects of 3–5%.
+
+**How to say it:** “With 24 regions, the effective sample is 24, not millions of customers. I’d pair regions before randomizing, analyze at the region level, and use randomization inference instead of clustered standard errors.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** How many customers do you need to detect a 1% relative lift in a 5% conversion rate at 80% power?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+δ = 0.0005, σ² = 0.05 × 0.95 = 0.0475, n ≈ 16 × 0.0475 / 0.0005² ≈ 3.04 million per arm. Then discuss levers: CUPED on pre-period purchase propensity (limited for a binary outcome, but useful for returning customers), stratification, a larger MDE if the business case allows, or a more sensitive proxy metric that is validated against conversion.
+:::
+
+**Q2 (medium).** A test shows +2% revenue with p = 0.12 and leadership wants to launch. What do you say?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+First check validity: SRM, guardrails, novelty by exposure cohort. Then interpret: the 95% interval likely spans roughly −0.5% to +4.5%; the data don’t rule out zero or a meaningful gain. Options: extend the test to its pre-planned power (not peek-and-extend repeatedly), apply variance reduction if not yet used, or make a decision-theoretic call: if launch cost is low and reversible and guardrails are clean, the expected value may favour launching with a holdout to confirm. State the expected value and the risk explicitly rather than treating p = 0.05 as the decision rule.
+:::
+
+**Q3 (medium).** The arm split is 50.4/49.6 with 2 million users. Can you trust the result?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Expected 1,000,000 each; observed 1,008,000 vs. 992,000. χ² = 2 × 8,000² / 1,000,000 = 128, p ≈ 0. This is SRM: assignment or logging is broken, and treated users who are missing are likely not random (for example, crashes on slow devices). Do not analyze or reweight; find the cause (bot filters, redirects, logging triggers, eligibility checks after assignment), fix, and rerun.
+:::
+
+**Q4 (high).** You monitor a test daily and want to stop as soon as it’s significant. How do you do this validly?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Daily peeking with a fixed-horizon test inflates the false-positive rate several-fold. Valid options: a group sequential design with a few planned looks and an O’Brien–Fleming spending function; or always-valid p-values and confidence sequences (mixture SPRT), which allow continuous monitoring at some power cost. Also set a futility boundary to stop losers early. Note that early stopping exaggerates estimated effects (winner’s curse), so shrink the estimate for forecasting.
+:::
+
+**Q5 (high).** Design and analyze a test of a new seller fee with 30 marketplaces available.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Unit: marketplace, because sellers and buyers interact within it. Pair marketplaces on pre-period GMV, seller count, and growth; randomize within pairs (15 pairs). Primary metric: GMV per marketplace-week; guardrails: seller exits, prices, buyer conversion. Analysis: marketplace-week regression with pair and week fixed effects; inference by randomization inference over the 2¹⁵ within-pair assignments. Run long enough for sellers to reprice and to observe exit (months, not weeks). Report power honestly given 30 units, and consider a staggered rollout analysed with DiD as a complement.
+:::
+
+## 7. Coding drill: power, ratio metrics, and peeking
+
+This 45-minute drill checks the section results with simulation. Python with numpy and scipy (Google Colab works); the peeking simulation takes about 15 seconds.
+
+```{.python}
+import numpy as np
+from scipy import stats
+
+rng = np.random.default_rng(7)
+
+# ---- 1. Power calculation ----
+def n_per_arm(sigma2, delta, alpha=0.05, power=0.8):
+    z = stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
+    return int(np.ceil(2 * z**2 * sigma2 / delta**2))
+
+p = 0.05
+print("n per arm, 2% relative lift:", n_per_arm(p * (1 - p), 0.02 * p))
+
+# ---- 2. Ratio metric: naive session-level SE vs. delta method ----
+n = 20_000
+sessions = rng.geometric(0.15, n)          # sessions per customer
+cust_rate = rng.beta(0.5, 4.5, n)          # customer-specific click rate
+clicks = rng.binomial(sessions, cust_rate) # clicks per customer
+R = clicks.sum() / sessions.sum()
+
+# naive: treat every session as independent
+naive_se = np.sqrt(R * (1 - R) / sessions.sum())
+
+# delta method on customer totals
+Nbar = sessions.mean()
+vY, vN = clicks.var(ddof=1), sessions.var(ddof=1)
+cYN = np.cov(clicks, sessions)[0, 1]
+delta_se = np.sqrt((vY - 2 * R * cYN + R**2 * vN) / (n * Nbar**2))
+
+# customer-level bootstrap as a check
+boot = []
+for _ in range(500):
+    idx = rng.integers(0, n, n)
+    boot.append(clicks[idx].sum() / sessions[idx].sum())
+print(f"CTR {R:.4f}  naive SE {naive_se:.5f}  "
+      f"delta SE {delta_se:.5f}  bootstrap SE {np.std(boot):.5f}")
+
+# ---- 3. Peeking inflates false positives (A/A tests) ----
+sims, days, per_day = 1000, 20, 1000
+fp_peek = fp_fixed = 0
+for _ in range(sims):
+    a = rng.normal(0, 1, (days, per_day))
+    b = rng.normal(0, 1, (days, per_day))
+    stopped = False
+    for d in range(1, days + 1):
+        if stats.ttest_ind(a[:d].ravel(), b[:d].ravel()).pvalue < 0.05:
+            stopped = True
+            break
+    fp_peek += stopped
+    fp_fixed += stats.ttest_ind(a.ravel(), b.ravel()).pvalue < 0.05
+print(f"False positive rate, peeking daily: {fp_peek / sims:.3f}")
+print(f"False positive rate, fixed horizon: {fp_fixed / sims:.3f}")
+```
+
+**Results from a test run (seed 7)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| n per arm, 5% baseline, 2% relative lift | 745,644 | Exact z-values; the 16σ²/δ² rule gives about 760,000 |
+| Click-through rate | 0.0997 |  |
+| Naive session-level SE | 0.00082 | About 40% too small |
+| Delta-method SE / bootstrap SE | 0.00139 / 0.00142 | Agree: correct uncertainty |
+| False positives, peeking daily for 20 days | 26.7% | More than 5 times the nominal 5% |
+| False positives, single look at the end | 6.0% | Close to 5% (simulation noise of about ±0.7 points) |
+
+**Extensions**
+
+1. Add CUPED to the power function: multiply σ² by (1 − ρ²) and tabulate n for ρ = 0.3, 0.5, 0.7.
+2. Replace daily peeking with 4 planned looks using O’Brien–Fleming boundaries (approximate critical z-values 4.05, 2.86, 2.34, 2.02) and check the false-positive rate returns to about 5%.
+3. Apply Benjamini–Hochberg to 40 simulated A/A metrics and count how many survive.
+
+## 8. Self-check quiz
+
+Ready for Day 3 if you can answer 8 of these 10 without looking back.
+
+- ☐ Write the sample-size formula and say what happens to n when the MDE halves.
+- ☐ Why does a session-level t-test understate variance for a click-through rate when customers are randomized?
+- ☐ Name three guardrail metrics for a delivery-speed experiment.
+- ☐ What is CUPAC, and what makes it valid?
+- ☐ What changes about the estimand when you winsorize revenue?
+- ☐ Contrast Bonferroni, Holm, and Benjamini–Hochberg; when would you use each?
+- ☐ Why does peeking inflate false positives, and what are two valid alternatives?
+- ☐ Compute the SRM chi-square for 505,000 vs. 495,000 users under a 50/50 design.
+- ☐ How do you tell novelty from a stable effect?
+- ☐ Compute the design effect for ρ = 0.02 and 5,000 customers per cluster, and explain what it implies.
+
+::: {.callout-tip collapse="true" title="Answers to the computational items"}
+SRM: expected 500,000 each; χ² = 2 × 5,000² / 500,000 = 100, p ≈ 0, so assignment is broken. Design effect: 1 + 4,999 × 0.02 ≈ 101, so each cluster of 5,000 carries the information of about 50 independent customers. Halving the MDE quadruples n.
+:::
+
+## Recent papers for your notes
+
+Recent methodology on online experiments, with an emphasis on marketplace interference, the topic most likely to come up at Amazon. Summaries are in my own words from abstracts and published descriptions.
+
+### 1. Larsen, Stallrich, Sengupta, Deng, Kohavi & Stevens (2024), “Statistical Challenges in Online Controlled Experiments: A Review of A/B Testing Methodology”
+
+- **Source:** *The American Statistician* (open access). [arXiv:2212.11366](https://arxiv.org/abs/2212.11366)
+- **What it is:** a review, co-written by industry experimentation leaders, of statistical issues in large-scale A/B testing (variance reduction, sequential testing, heterogeneity, interference, long-term effects) and open problems.
+- **Why it matters:** the best single map of Day 2’s material, with references to Amazon-style practice.
+- **Note prompts:** Which challenges are unique to online settings? Which open problems would you pick to work on?
+
+### 2. Bajari, Burdick, Imbens, Masoero, McQueen, Richardson & Rosen (2023), “Multiple Randomization Designs”
+
+- **Source:** *Statistical Science* 38(3): 458–476. Companion paper: Masoero et al., “Multiple Randomization Designs: Estimation and Inference with Interference” [arXiv:2112.13495](https://arxiv.org/pdf/2112.13495v2)
+- **What it is:** written largely by Amazon researchers. Randomizes along two populations at once (for example, buyers and sellers), so the design isolates and measures spillovers and can improve precision even without interference.
+- **Why it matters:** directly from Amazon’s experimentation research; knowing it shows you understand how Amazon thinks about marketplace tests.
+- **Note prompts:** How does two-population randomization identify spillovers? What estimands does it target? What does it cost operationally?
+
+### 3. Johari, Li, Liskovich & Weintraub (2022), “Experimental Design in Two-Sided Platforms: An Analysis of Bias”
+
+- **Source:** *Management Science* 68(10). [Stanford GSB page](https://www.gsb.stanford.edu/faculty-research/publications/experimental-design-two-sided-platforms-analysis-bias)
+- **What it is:** a market model showing that customer-side randomization is unbiased when demand is the binding constraint and listing-side randomization when supply is, and proposing two-sided randomization that performs well across market conditions.
+- **Why it matters:** gives a principled answer to “which side should we randomize?”
+- **Note prompts:** Why does market balance determine which design is biased? How would you tell which regime a market is in?
+
+### 4. Bright, Delarue & Lobel (2025), “Reducing Marketplace Interference Bias via Shadow Prices”
+
+- **Source:** *Management Science* 71(8): 7094–7112.
+- **What it is:** an analysis-side correction: when the platform intermediates spillovers through a known mechanism like matching, shadow prices from that mechanism can debias naive experiment estimates.
+- **Why it matters:** an alternative to redesigning the experiment, useful when cluster or switchback designs aren’t feasible.
+- **Note prompts:** What is a shadow price here? What must you know about the matching mechanism for the correction to work?
+
+### 5. Holtz and coauthors (2025), cluster randomization pricing meta-experiment at Airbnb
+
+- **Source:** “Reducing Interference Bias in Online Marketplace Experiments Using Cluster Randomization: Evidence from a Pricing Meta-Experiment on Airbnb,” *Management Science* 71(1): 390–406.
+- **What it is:** runs the same pricing experiment under both individual-level and cluster-level randomization to measure how much interference biases the naive design in practice.
+- **Why it matters:** rare empirical evidence on the size of interference bias, which is the evidence you’d cite when arguing for a cluster design.
+- **Note prompts:** How large was the bias? How were clusters built? What did cluster randomization cost in power?
+
+### 6. Dhaouadi, Johari & Weintraub, “Price Experimentation and Interference”
+
+- **Source:** working paper, [arXiv:2310.17165](https://arxiv.org/pdf/2310.17165v1)
+- **What it is:** studies A/B tests of a continuous parameter like price and shows interference can make the standard estimator point the firm in the wrong direction, lowering profit relative to the status quo.
+- **Why it matters:** price tests are core to retail; this explains why naive price A/B tests can actively mislead.
+- **Note prompts:** What mechanism causes the sign reversal? Which designs avoid it?
+
+### 7. “Bridging Control Variates and Regression Adjustment in A/B Testing: From Design-Based to Model-Based Frameworks” (2025)
+
+- **Source:** [arXiv:2509.13944](https://arxiv.org/html/2509.13944)
+- **What it is:** connects CUPED-style control variates with regression adjustment and compares their behaviour under design-based and model-based inference, with practical guidance.
+- **Why it matters:** sharpens your Day 2, Section 2 answer on variance reduction beyond “use CUPED”.
+- **Note prompts:** When do the two approaches coincide? When do their variances differ, and which framework should you use?
+
+## Roth & Hull explanations
+
+**Source:** Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull: [Ch. 4](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter4/Chapter4_v1_handout.pdf) and [Ch. 5](https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter5/Chapter5_v1_handout.pdf). MIT License; summarized in my own words.
+
+### 1. Why OLS is the natural tool for experiments
+
+In an experiment with a binary treatment, the conditional mean of the outcome is exactly linear in the treatment, so the OLS slope *is* the difference in means. You never need to assume linearity to analyze an A/B test by regression; OLS just delivers the ATE and its (robust) standard error, and lets you add pre-treatment covariates for precision (Section 2 of this lesson).
+
+### 2. Multiple testing, demonstrated with fake treatments
+
+Their demonstration: take real wage data, randomly assign a *fake* treatment with probability 1/2, and test for “effects” in many subgroups (men, women, athletes, rich, poor, and their combinations). Some subgroups come out significant purely by chance, even though the treatment does nothing. With two independent subgroup tests at 5%, the chance of at least one false positive is already about 10%.
+
+**Try it on your own data:** an A/A-style subgroup scan like this is a convincing way to show a product team why “it worked for mobile users in the Northeast” isn’t evidence.
+
+### 3. Joint F-tests vs. Bonferroni
+
+Two ways to ask “is there any effect across these groups?”: test each group separately with a Bonferroni correction, or run one joint F-test that all the group effects are zero. The slides show the F-test can have better power, because it uses the correlation structure of the estimates rather than treating each test as a separate gamble.
+
+**When to use which:** use a joint test when the question is “is there any heterogeneity at all?”; use Bonferroni, Holm, or Benjamini–Hochberg (Section 3 of this lesson) when you need to say *which* groups have effects.
+
+## References
+- Abadie, A., Athey, S., Imbens, G. W., & Wooldridge, J. M. (2023). When should you adjust standard errors for clustering? *Quarterly Journal of Economics*, 138(1), 1–35.
+- de Chaisemartin, C., & Ramirez-Cuellar, J. (2024). At what level should one cluster standard errors in paired and small-strata experiments? *American Economic Journal: Applied Economics*, 16(1), 193–212.
+- Finkelstein, A., et al. (2012). The Oregon health insurance experiment: Evidence from the first year. *Quarterly Journal of Economics*, 127(3), 1057–1106.
+- Goldsmith-Pinkham, P., Hull, P., & Kolesár, M. (2024). Contamination bias in linear regressions. *American Economic Review*, 114(12), 4015–4051.
+- Hull, P. *Applied Econometrics II* slides, Chapters 4–5 (Brown University, 2026). Summarized in our own words.
+
+- Bajari, P., Burdick, B., Imbens, G. W., Masoero, L., McQueen, J., Richardson, T. S., & Rosen, I. M. (2023). Multiple randomization designs: Estimation and inference with interference. *Statistical Science*, 38(3), 458–476.
+- Bright, I., Delarue, A., & Lobel, I. (2025). Reducing marketplace interference bias via shadow prices. *Management Science*, 71(8), 7094–7112.
+- Deng, A., Xu, Y., Kohavi, R., & Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. *Proceedings of WSDM 2013*, 123–132.
+- Dhaouadi, W., Johari, R., & Weintraub, G. Y. Price experimentation and interference. arXiv:2310.17165.
+- Holtz, D., and coauthors (2025). Reducing interference bias in online marketplace experiments using cluster randomization: Evidence from a pricing meta-experiment on Airbnb. *Management Science*, 71(1), 390–406.
+- Johari, R., Li, H., Liskovich, I., & Weintraub, G. Y. (2022). Experimental design in two-sided platforms: An analysis of bias. *Management Science*, 68(10), 7069–7089.
+- Johari, R., Koomen, P., Pekelis, L., & Walsh, D. (2022). Always valid inference: Continuous monitoring of A/B tests. *Operations Research*, 70(3), 1806–1821.
+- Kohavi, R., Tang, D., & Xu, Y. (2020). *Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing*. Cambridge University Press.
+- Larsen, N., Stallrich, J., Sengupta, S., Deng, A., Kohavi, R., & Stevens, N. T. (2024). Statistical challenges in online controlled experiments: A review of A/B testing methodology. *The American Statistician*, 78(2), 135–149.
+- O'Brien, P. C., & Fleming, T. R. (1979). A multiple testing procedure for clinical trials. *Biometrics*, 35(3), 549–556.
+- Benjamini, Y., & Hochberg, Y. (1995). Controlling the false discovery rate: A practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society: Series B*, 57(1), 289–300.
+- Bridging control variates and regression adjustment in A/B testing: From design-based to model-based frameworks (2025). arXiv:2509.13944.
+- Roth, J., with Hull, P. *Econ 1630* lecture slides, Chapters 4–5, Brown University. [github.com/jonathandroth/Econ1630_Github](https://github.com/jonathandroth/Econ1630_Github) (MIT License).

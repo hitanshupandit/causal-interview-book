@@ -1,0 +1,428 @@
+---
+title: "Day 8 — Demand, forecasting, and long-run effects"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill scripts: [`code/day08_drill.py`](code/day08_drill.py), [`code/day08_nonlinear_drill.py`](code/day08_nonlinear_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist. It connects econometrics to the problems Amazon economists work on daily: pricing, inventory, supply chain, and measuring effects that take months to appear. Budget 5–6 hours.
+
+## 1. Demand estimation: elasticities, substitution, and discrete choice
+
+Pricing decisions need two things: how much a product’s sales respond to its own price, and where lost sales go. The second question, substitution, is what separates an IO-trained economist’s answer from a regression.
+
+### Theory
+
+**Elasticities.** Own-price elasticity ε\_jj = (∂q\_j/∂p\_j)(p\_j/q\_j); cross-price elasticity ε\_jk = (∂q\_j/∂p\_k)(p\_k/q\_j). Identification needs exogenous price variation (Day 4: cost shocks, randomized price tests), since prices respond to demand.
+
+**Profit-maximizing price (single product).** With marginal cost c, the Lerner condition is (p − c)/p = −1/ε. An elasticity of −2 implies a 50% margin; −4 implies 25%. For a multi-product retailer, the relevant elasticity accounts for substitution to its other products: a price cut that mainly cannibalizes sister products adds little profit.
+
+**Diversion ratio.** The share of sales lost by product j when its price rises that go to product k:
+
+$$
+D_{jk} = -\frac{\partial q_k / \partial p_j}{\partial q_j / \partial p_j}
+$$
+
+High diversion to your own products means a price increase loses little; high diversion to competitors means it loses a lot. Diversion ratios are central in merger analysis and in private-label pricing.
+
+**Logit demand.** Consumer i’s utility for product j: u\_ij = x\_jβ − αp\_j + ξ\_j + ε\_ij, with ε\_ij i.i.d. extreme value and an outside option (not buying) with utility normalized to 0. Market shares:
+
+$$
+s_j = \frac{\exp(\delta_j)}{1 + \sum_k \exp(\delta_k)}, \qquad \ln s_j - \ln s_0 = x_j\beta - \alpha p_j + \xi_j
+$$
+
+The second expression (Berry, 1994) turns demand estimation into a linear IV regression; ξ\_j (unobserved quality) is correlated with price, so instrument price. Elasticities: own ε\_jj = −αp\_j(1 − s\_j); cross ε\_jk = αp\_k s\_k.
+
+**The IIA problem.** In plain logit, cross-elasticities depend only on the other product’s share, not on similarity: a price rise on one brand of headphones diverts to a toaster in proportion to the toaster’s share. Fixes: **nested logit** (products grouped into nests; closer substitution within nests) and **random coefficients logit (BLP; Berry, Levinsohn & Pakes, 1995)**, where preference heterogeneity (price sensitivity, taste for features) generates realistic substitution: customers who leave a premium product go to other premium products.
+
+**Dynamic demand.** Temporary price cuts trigger stockpiling and purchase acceleration; static models then overstate long-run elasticity. Check for a post-promotion dip and distinguish temporary from permanent price changes.
+
+### Applied: pricing a private-label battery
+
+Amazon considers cutting the price of its own AA batteries by 10%.
+
+- Own elasticity from randomized price tests: −2.5, so units rise about 25%.
+- But diversion: estimate where the additional sales come from. If 60% come from other brands sold on Amazon (on which Amazon earns referral fees) and 10% from the outside option, the incremental profit is far smaller than the unit increase suggests.
+- Net profit effect = gain on private label − lost margin and fees on diverted third-party sales + any market expansion. A nested logit with a “batteries” nest gives the diversion ratios, but it needs two instruments: a cost shock identifies the price coefficient, and a second instrument is needed for the within-nest correlation. Counting products in the nest is a common choice but is invalid if entry responds to tastes; a recentered cost shock (a product's cost shock relative to its nest's average) works without assuming assortment is exogenous (Borusyak, Cáceres Bravo & Hull, 2025).
+- Also consider seller and competition effects: a lower private-label price changes third-party sellers’ pricing incentives.
+
+**How to say it:** “Own elasticity isn’t enough for a retailer that sells substitutes. I’d estimate diversion: where the extra sales come from. A plain logit imposes unrealistic substitution through IIA, so I’d use nested logit or BLP with price instruments.”
+
+## 2. Forecasting: time series, hierarchies, and probabilistic forecasts
+
+Amazon’s supply chain runs on forecasts. An economist should know the classical models, how forecasts are evaluated, and why a decision usually needs a forecast *distribution*, not a point.
+
+### Theory
+
+**Components.** Level, trend, seasonality (weekly, annual, holiday spikes), events (Prime Day, promotions), and noise. Multiplicative seasonality (peaks scale with level) is common in sales; model logs to make it additive.
+
+**Classical models.**
+
+| Model | Idea | Good for |
+| --- | --- | --- |
+| Seasonal naive | Forecast = value one season ago | Benchmark every model must beat |
+| Exponential smoothing (ETS, Holt–Winters) | Weighted averages of past values with decaying weights, separate states for level, trend, season | Stable series with clear seasonality |
+| ARIMA / SARIMA | Model autocorrelation after differencing to remove trend and seasonality | Series with persistent autocorrelation |
+| Regression with ARIMA errors | Covariates (price, promotions, holidays) plus autocorrelated errors | When drivers are known and plannable |
+| Croston and variants | Separate models for demand size and interval between demands | Intermittent demand (long-tail items with many zero weeks) |
+| Global ML models (gradient boosting, deep learning such as DeepAR) | One model trained across thousands of series, sharing patterns | Many related series; cold-start items |
+
+**Hierarchical forecasting.** Forecasts are needed at several levels (item, category, warehouse, region, national) and should add up. Bottom-up sums noisy item forecasts; top-down splits aggregate forecasts by historical shares; **reconciliation** methods (for example, MinT, minimum trace) combine forecasts at all levels optimally into a coherent set, usually improving accuracy at every level.
+
+**Evaluation.** Rolling-origin backtests at the horizon that matters (Day 6). Scale-free metrics: MAPE (undefined at zero sales; penalizes over- and under-forecasts asymmetrically), MASE (error relative to seasonal naive), weighted MAPE across items (weights by volume). Always compare with seasonal naive.
+
+**Probabilistic forecasts and decisions.** Inventory decisions depend on the full distribution. The **newsvendor** solution: with underage cost c\_u (lost margin from stocking out) and overage cost c\_o (holding, markdown), stock the quantile
+
+$$
+Q^* = F^{-1}\!\left(\frac{c_u}{c_u + c_o}\right)
+$$
+
+of the demand distribution F. If a stockout costs $8 in margin and excess stock costs $2, stock the 80th percentile. Forecast quantiles are trained with the quantile (pinball) loss and evaluated with it or with the continuous ranked probability score (CRPS).
+
+**Censored demand.** Sales understate demand when items stock out (Day 1, Section 6). Training forecasts on raw sales underestimates demand for popular items and perpetuates stockouts; treat stocked-out periods as censored.
+
+### Applied: in the drill
+
+On 3 years of weekly sales with trend and a holiday peak, rolling 4-week-ahead backtests give MAPE of 13.7% for seasonal naive, 8.5% for Holt–Winters on logs, and 9.7% for SARIMA. The ranking is specific to this series; in practice, test several models and consider combining them (forecast averages are often more accurate than any single model).
+
+**How to say it:** “I’d benchmark against seasonal naive with rolling-origin backtests, reconcile forecasts across the hierarchy, and produce quantiles rather than points, because the stocking decision is a newsvendor problem: stock the c\_u over c\_u plus c\_o quantile. I’d also correct for stockouts, since sales aren’t demand.”
+
+## 3. Hierarchical Bayes and shrinkage
+
+Amazon has millions of products, most with little data. Estimating each one separately gives noisy, often nonsensical numbers; pooling information across similar units is the standard fix.
+
+### Theory
+
+**Three options for estimating many unit-level parameters θ\_j** (elasticities, conversion rates, treatment effects):
+
+- **No pooling:** separate estimates θ̂\_j. Unbiased but very noisy for small units.
+- **Complete pooling:** one common estimate. Low variance but ignores real differences.
+- **Partial pooling:** each estimate shrinks toward a group mean by an amount depending on its precision.
+
+**Normal hierarchical model.** θ̂\_j | θ\_j \~ N(θ\_j, s\_j²), θ\_j \~ N(μ, τ²). The posterior mean is:
+
+$$
+E[\theta_j \mid \hat\theta_j] = \mu + \underbrace{\frac{\tau^2}{\tau^2 + s_j^2}}_{B_j}\,(\hat\theta_j - \mu)
+$$
+
+Noisy estimates (large s\_j) shrink most; precise ones stay close to their raw values. **Empirical Bayes** estimates μ and τ² from the data (for example, τ̂² = Var(θ̂) − mean(s\_j²)); a **fully Bayesian** model puts priors on them and propagates their uncertainty (for example, with Stan or PyMC).
+
+**Why shrinkage wins.** James–Stein (1961): with three or more parameters, shrinking toward a common value has lower total mean squared error than the unbiased estimates, whatever the true values. The economist’s “unbiased is best” instinct fails here too.
+
+**Richer hierarchies.** Shrink toward group-specific means that depend on covariates (θ\_j \~ N(z\_j'γ, τ²)), with nested levels (product within brand within category). This is how cold-start products get sensible estimates: a new product starts at its category-and-price-tier prior and moves toward its own data as sales accumulate.
+
+**Other uses at a platform.**
+
+- **Experiment results:** shrink each experiment’s estimated lift toward the distribution of past effects, correcting winner’s curse (Day 2).
+- **Seller or product ratings:** a 5.0 rating from 3 reviews is less informative than 4.7 from 3,000; Bayesian averages rank them sensibly.
+- **Small-area estimates:** delivery performance by ZIP code.
+
+### Applied: in the drill
+
+For 200 products with true elasticities around −1.5 and varying noise, raw estimates have RMSE 0.946 and 6% have the wrong sign (positive elasticity, which would imply raising price raises sales). Empirical Bayes shrinkage cuts RMSE to 0.367 and eliminates wrong-signed estimates. Pricing from raw estimates would set absurd prices for the noisiest products.
+
+**How to say it:** “With thousands of products and sparse data, I’d use a hierarchical model that shrinks each product’s elasticity toward its category mean in proportion to its noise. That lowers total error, fixes wrong-signed estimates, and handles new products through the prior.”
+
+## 4. Long-run effects: surrogates, holdouts, and lifetime value
+
+Leadership asks about years; experiments run for weeks. Bridging that gap credibly is a signature Amazon economist problem.
+
+### Theory
+
+**Surrogate index (Athey, Chetty, Imbens & Kang, 2019).** Combine several short-run outcomes S (8-week orders, sessions, category breadth, Prime sign-up) into a predicted long-run outcome:
+
+1. In historical data where both S and the long-run outcome Y are observed, fit h(s) = E\[Y | S = s\].
+2. In the new experiment, compute the index h(S) for each unit and compare its mean across arms.
+
+Assumptions:
+
+- **Surrogacy:** Y ⊥ W | S. Treatment affects the long-run outcome only through the surrogates. A single surrogate rarely satisfies this; many surrogates together make it more plausible.
+- **Comparability:** the relationship E\[Y | S\] in historical data holds in the experimental population.
+
+**Validation.** Use past experiments that ran long enough to observe Y: compare surrogate-index predictions with realized long-run effects. This “surrogate validation” is the strongest evidence you can offer.
+
+**Failure modes.**
+
+- Treatments with delayed mechanisms not captured by surrogates (a feature that builds trust slowly; coupons that train customers to wait for discounts).
+- A treatment that changes the S-to-Y relationship itself (for example, a loyalty program changes how 8-week behaviour translates into retention).
+- Surrogates that are easy to move but weakly causal (clicks).
+
+**Long-term holdouts.** Keep 1–5% of users out of a launched feature for 6–12 months. Gold standard for long-run effects; costs the foregone benefit for holdout users and requires stable assignment. Use for big bets and to validate surrogate models.
+
+**Customer lifetime value (CLV).** The present value of future margin: CLV = Σ\_t δ^t × P(active at t) × E\[margin\_t | active\]. Models range from cohort retention curves to probabilistic models (BG/NBD for purchase frequency with Gamma-Gamma for spend) to ML. For decisions, the relevant quantity is incremental CLV, the treatment effect on CLV, so CLV models are best used as surrogate indices inside experiments.
+
+**Learning and equilibrium.** Some effects grow (customers learn to trust a delivery promise) and some decay (novelty). Sellers and competitors respond over months. Short-run estimates are lower bounds in the first case and upper bounds in the second; say which you expect and why.
+
+### Applied: in the drill
+
+Historical data link 8-week orders and sessions to 1-year spending. In a new 8-week experiment, the surrogate index estimates a 1-year effect of 16.5 (SE 0.9), against a true 16.0, because surrogacy holds by construction. Extension 3 in the drill breaks surrogacy to show the bias.
+
+**How to say it:** “I’d build a surrogate index from many short-run outcomes, validate it on past experiments that ran long enough, and keep a small long-term holdout for big launches. I’d be explicit about mechanisms that surrogates can miss, like customers learning to wait for discounts.”
+
+## 4b. Nonlinear outcomes: binary, counts, and zeros
+
+Most Amazon outcomes are not well-behaved continuous variables: conversion is binary, orders are counts, revenue per visitor is mostly zeros with a long tail. The choice between linear and nonlinear models matters less than people think in experiments, and more than they think for logs.
+
+### Theory
+
+**Linear probability model vs. logit.** With a randomized binary treatment and no other regressors (or saturated controls), the model fits the group means exactly whatever its link function, so the logit or probit *average marginal effect* equals the OLS difference in means. Coefficients differ (a logit coefficient is not a marginal effect), but the effect does not. Nonlinear models differ from OLS only when they extrapolate: off the support of the data, a probit implies effects that vary with covariates purely because of its functional form. In the Oregon experiment, Medicaid's effect on reporting good health is the same in OLS and the probit marginal effect.
+
+**Logs with zeros.** Taking log(y) drops zeros, so it changes the sample to buyers and estimates an effect in a selected group (Day 1, Section 5). Using log(1 + y) or arcsinh(y) keeps zeros but makes the estimate depend on the units of y: rescaling dollars to cents changes the answer, because these transformations mix the extensive and intensive margins in a unit-dependent way (Chen & Roth, 2024). Alternatives:
+
+- **Poisson pseudo-maximum likelihood (PPML).** Model $E[Y \mid D, X] = \exp(\alpha + \tau D + X'\beta)$; then $e^\tau - 1$ is the proportional change in the *mean* of y, which is what a revenue decision needs. It is consistent whenever the conditional mean is exponential, whatever the variance (no need for count data), and it handles zeros (Santos Silva & Tenreyro, 2006). Use robust standard errors.
+- **Report margins separately**: the effect on the probability of buying, and the effect on spend among buyers with bounds (Lee bounds, Day 1).
+- **Levels**, if the decision is about dollars per visitor anyway.
+
+Even "exactly $100(e^\beta - 1)\%$" for a log(y) regression is exact only for the geometric mean; it equals the change in the mean of y only if the log errors' distribution doesn't depend on treatment. PPML targets the mean directly. In DiD, a Poisson model assumes parallel trends in ratios (growth rates) rather than levels (Wooldridge, 2023).
+
+**Control functions and what a model buys you.** A Heckman-style selection model adds a correction term (the inverse Mills ratio) to the outcome equation and identifies effects partly from functional form. Kline & Walters (2019) show that with a binary instrument, the control-function estimate of the LATE equals the IV estimate exactly; the model changes nothing about what the data identify, only which parameter you extrapolate to. A good use of a structural model is therefore to check that it reproduces the IV LATE, then use it to extrapolate (Kline & Walters, 2016, on Head Start).
+
+### Applied: revenue per visitor in a checkout test
+
+1. For conversion, report the difference in means (the LPM); a logit adds nothing in a randomized test unless you need predictions for new segments.
+2. For revenue, report the difference in means in dollars, and PPML for the proportional change in mean revenue. Don't report log(1 + revenue).
+3. If leadership asks whether buyers spend more, report the conversion effect and a bounded intensive-margin effect, not log(revenue) among buyers.
+
+In the drill (Section 7, Part D), the logit average marginal effect and the LPM coincide exactly (0.00502); log(1 + revenue) gives 0.021 in dollars and 0.044 in cents; PPML gives a 13.5% increase in mean revenue in either unit, matching the ratio of sample means.
+
+**How to say it:** "In a randomized test the logit marginal effect equals the difference in means, so I'd report the linear model. For revenue with many zeros I'd avoid log(1 + y), whose answer depends on units, and use PPML for the percentage change in mean revenue, or report conversion and spend-per-buyer separately."
+
+*This section draws on Peter Hull's graduate slides (nonlinear models), summarized in our own words.*
+
+## 5. End-to-end case: launching a new private-label product
+
+**Prompt:** “Amazon is launching a private-label stainless-steel water bottle. How many units should we order for the first 3 months, and at what price should we sell it?”
+
+**1. Forecast demand with no history (cold start).**
+
+- Analogues: sales trajectories of comparable launches (similar category, price tier, brand type), aligned by weeks since launch.
+- A global model trained across many products’ launch curves, with features such as category, price relative to category median, search volume for related terms, and seasonality (water bottles peak in spring and summer).
+- Hierarchical prior: start from the category-and-price-tier mean and update weekly as sales arrive.
+- Output a distribution, not a point: uncertainty is largest at launch.
+
+**2. Set the price.**
+
+- Category-level elasticity from hierarchical estimates of similar products; adjust for private label (typically stronger substitution with other brands on the same page).
+- Diversion: much of the demand will come from third-party bottles sold on Amazon, which carry referral-fee revenue. Profit-relevant price accounts for that cannibalization.
+- Consider a randomized price test in the first weeks (across regions or time) to learn the product’s own elasticity quickly rather than relying on priors.
+
+**3. Decide the order quantity.**
+
+- Newsvendor logic: with a margin of $6 per unit sold and $2 per unsold unit (holding plus markdown), order at the 6 / (6 + 2) = 75th percentile of the 3-month demand distribution.
+- Lead time and reorder options change this: if quick reorders are possible, order less upfront and use the early sales signal (an option-value argument).
+
+**4. Plan for learning.**
+
+- Watch for censoring: early stockouts mask demand; adjust forecasts for days out of stock.
+- Update the demand posterior weekly; trigger reorders when the posterior shifts.
+- Measure long-run value with a surrogate index (repeat purchase, reviews, brand searches) rather than waiting a year.
+
+**How to say it (30-second version):** “I’d forecast from analogue launches with a hierarchical prior that updates as sales arrive, set price from category elasticities adjusted for cannibalization of third-party sales, ideally refined with a quick price test, and size the order as a newsvendor at the 75th percentile, ordering less if reorders are fast. I’d correct for stockouts so we don’t under-forecast a hit.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Forecast weekly demand for a brand-new product with no sales history.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Use information from similar products: analogue launch curves aligned by weeks since launch; a global model trained across many launches with product features (category, price tier, brand, seasonality, search interest); a hierarchical prior at the category-price level updated weekly with actual sales (Bayesian updating). Produce quantiles since uncertainty is high, and size inventory with newsvendor logic. Correct for stockouts in early weeks. Evaluate the approach by backtesting it on past launches.
+:::
+
+**Q2 (medium).** A price cut raised a product's sales 20%. How much came from competitors vs. Amazon's other products?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Estimate diversion: track sales changes of substitutes (own private label, third-party listings, competitor sites if observable) around the price change, ideally with a randomized price test or cost-shock instrument. A nested logit or BLP model with a category nest gives cross-elasticities and diversion ratios. Separate market expansion (outside option) from business stealing; check post-promotion dips for stockpiling. Profit impact nets lost margin and fees on cannibalized sales.
+:::
+
+**Q3 (medium).** Why do hierarchical Bayesian models help when many products have little data?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Separate estimates for small products are extremely noisy, including wrong signs. Partial pooling shrinks each estimate toward a group mean in proportion to its noise, B = τ² / (τ² + s²), lowering total mean squared error (James–Stein). Group means can depend on covariates, giving cold-start products sensible priors. Fully Bayesian versions propagate uncertainty about hyperparameters into decisions.
+:::
+
+**Q4 (high).** An experiment runs 4 weeks, but leadership wants the 1-year effect on spending. How do you estimate it?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Surrogate index: fit E\[1-year spend | many short-run outcomes\] on historical data; apply to the experiment and compare arms. Assumptions: surrogacy (treatment affects the long-run outcome only through the surrogates) and comparability (historical relationship applies). Validate using past experiments that ran long enough. Discuss failure modes: delayed mechanisms, treatments that change the surrogate-outcome relationship, behavioural responses like waiting for discounts. For big decisions, keep a long-term holdout; report the surrogate estimate with its assumptions and a plan to verify.
+:::
+
+**Q5 (high).** Explain why OLS of quantity on price gives a biased elasticity, and outline how a discrete-choice demand model addresses it.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Price correlates with unobserved demand shifters (quality, advertising, demand shocks), biasing the elasticity toward zero. A logit model maps shares to mean utilities via the Berry inversion, ln s\_j − ln s\_0 = x\_jβ − αp\_j + ξ\_j, isolating unobserved quality ξ\_j as a structural error; price is then instrumented (cost shifters, Hausman instruments, or characteristics of rival products in BLP; the last require product characteristics to be exogenous, which is doubtful when entry and design are strategic, so prefer randomized price tests or cost shocks; Andrews et al. argue that instruments strongly excluded from demand are essentially necessary for a true zero effect to be estimated as zero). Random coefficients (BLP) fix the IIA substitution pattern of plain logit, giving realistic cross-elasticities and diversion ratios for pricing and merger analysis.
+:::
+
+## 7. Coding drill: forecasts, shrinkage, and a surrogate index
+
+This 45-minute drill backtests three forecasting models, shrinks noisy elasticities with empirical Bayes, and estimates a 1-year effect from an 8-week experiment. Python with numpy, statsmodels, and scikit-learn; it runs in about 6 seconds.
+
+```{.python}
+import numpy as np
+import warnings
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from sklearn.linear_model import LinearRegression
+warnings.filterwarnings("ignore")
+rng = np.random.default_rng(8)
+
+# ===== Part A: weekly demand, rolling-origin evaluation =====
+T = 156                                            # 3 years of weekly sales
+t = np.arange(T)
+season = 1 + 0.3 * np.sin(2 * np.pi * t / 52) + 0.6 * ((t % 52) >= 46)   # holiday peak
+sales = (200 + 0.8 * t) * season * np.exp(rng.normal(0, 0.08, T))
+
+def mape(a, f): return np.mean(np.abs(a - f) / a) * 100
+errs = {"Seasonal naive": [], "Holt-Winters": [], "SARIMA": []}
+for origin in range(104, T - 4, 4):                # forecast 4 weeks ahead, roll by 4
+    train, test = sales[:origin], sales[origin:origin + 4]
+    errs["Seasonal naive"].append(mape(test, train[origin - 52:origin - 48]))
+    hw = ExponentialSmoothing(np.log(train), trend="add", seasonal="add",
+                              seasonal_periods=52).fit()
+    errs["Holt-Winters"].append(mape(test, np.exp(hw.forecast(4))))
+    sar = SARIMAX(np.log(train), order=(1, 1, 1),
+                  seasonal_order=(0, 1, 0, 52)).fit(disp=False)
+    errs["SARIMA"].append(mape(test, np.exp(sar.forecast(4))))
+for k, v in errs.items():
+    print(f"{k:15s} rolling 4-week MAPE {np.mean(v):.1f}%")
+
+# ===== Part B: shrinking noisy product-level elasticities =====
+J = 200
+true_e = rng.normal(-1.5, 0.4, J)                  # true elasticities
+se = rng.uniform(0.2, 1.5, J)                      # small products are noisy
+est = true_e + rng.normal(0, se)
+tau2 = max(np.var(est) - np.mean(se**2), 1e-6)     # method-of-moments prior variance
+mu = np.average(est, weights=1 / (se**2 + tau2))
+eb = mu + tau2 / (tau2 + se**2) * (est - mu)
+print(f"Elasticity RMSE: raw {np.sqrt(np.mean((est - true_e)**2)):.3f}, "
+      f"empirical Bayes {np.sqrt(np.mean((eb - true_e)**2)):.3f}")
+print(f"Wrong sign (> 0): raw {(est > 0).mean():.2f}, after shrinkage {(eb > 0).mean():.2f}")
+
+# ===== Part C: surrogate index for a long-run effect =====
+# Historical data: 8-week orders (s1), sessions (s2), and 1-year spend
+H = 50_000
+s1 = rng.gamma(2, 2, H); s2 = rng.gamma(3, 3, H)
+y_long = 50 + 30 * s1 + 4 * s2 + rng.normal(0, 40, H)
+surrogate = LinearRegression().fit(np.column_stack([s1, s2]), y_long)
+
+# New 8-week experiment: long-run outcome not yet observed
+E = 40_000
+w = rng.binomial(1, 0.5, E)
+e1 = rng.gamma(2, 2, E) + 0.4 * w; e2 = rng.gamma(3, 3, E) + 1.0 * w
+true_long_effect = 30 * 0.4 + 4 * 1.0
+index = surrogate.predict(np.column_stack([e1, e2]))
+est_long = index[w == 1].mean() - index[w == 0].mean()
+se_long = np.sqrt(index[w == 1].var() / (w == 1).sum() + index[w == 0].var() / (w == 0).sum())
+print(f"Surrogate-index 1-year effect: {est_long:.1f} (SE {se_long:.1f}); true {true_long_effect:.1f}")
+```
+
+**Results from a test run (seed 8)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| Rolling 4-week MAPE: seasonal naive / Holt–Winters / SARIMA | 13.7% / 8.5% / 9.7% | Beat the naive benchmark; model ranking is series-specific |
+| Elasticity RMSE: raw vs. empirical Bayes | 0.946 vs. 0.367 | Shrinkage cuts error by more than half |
+| Wrong-signed elasticities: raw vs. shrunk | 6% vs. 0% | Raw estimates would give absurd prices |
+| Surrogate-index 1-year effect | 16.5 (SE 0.9); true 16.0 | Works when surrogacy holds |
+
+**Extensions**
+
+1. Average the Holt–Winters and SARIMA forecasts and check whether the combination beats both.
+2. Turn Part A into a newsvendor problem: fit Holt–Winters, simulate forecast errors from backtest residuals, and stock the 80th percentile.
+3. Break surrogacy: add a direct effect of `w` on the long-run outcome that doesn’t run through `e1` or `e2` (for example, +10 for treated) and note that the surrogate index cannot detect it.
+4. Make some products’ true elasticities depend on a category variable and shrink toward category-specific means instead of one grand mean.
+
+### Part D: binary and zero-heavy outcomes
+
+The script `code/day08_nonlinear_drill.py` simulates a randomized test on 200,000 visitors: conversion rises from 5% to 5.6% and basket size by 5%.
+
+```{.python}
+lpm = sm.OLS(conv, X).fit(cov_type="HC1")
+ame = sm.Logit(conv, X).fit(disp=False).get_margeff(at="overall").margeff[0]
+b_log1p = sm.OLS(np.log1p(rev * scale), X).fit().params[1]              # scale = 1 or 100
+ppml = sm.GLM(rev * scale, X, family=sm.families.Poisson()).fit(cov_type="HC1")
+```
+
+| Quantity | Value (seed 8) | Lesson |
+| --- | --- | --- |
+| Conversion: LPM / logit average marginal effect | 0.00502 / 0.00502 | Identical in a randomized test |
+| Logit coefficient | 0.101 | Not a marginal effect |
+| True proportional effect on mean revenue | 0.176 | (1.12 × 1.05 − 1) |
+| Sample ratio of means − 1 | 0.135 | Sampling noise: the effect is estimated with SE about 0.03 |
+| log(1 + revenue): dollars / cents | 0.021 / 0.044 | Depends on units |
+| PPML exp(τ) − 1: dollars / cents | 0.135 / 0.135 | Unit-free; equals the ratio of sample means |
+| log(revenue) among buyers only | 0.043 | Intensive margin in a selected sample |
+
+## 8. Self-check quiz
+
+Ready for Day 9 if you can answer 8 of these 10 without looking back.
+
+- ☐ State the Lerner condition and the margin implied by an elasticity of −3.
+- ☐ Define the diversion ratio and say why it matters for a retailer that sells substitutes.
+- ☐ Write the Berry inversion for logit demand and say why price must be instrumented.
+- ☐ What is the IIA problem, and how do nested logit and BLP fix it?
+- ☐ Why might temporary price cuts overstate long-run elasticities?
+- ☐ Derive the newsvendor quantile and apply it with c\_u = $9, c\_o = $3.
+- ☐ Why does training forecasts on raw sales underestimate demand for popular items?
+- ☐ Write the shrinkage factor in the normal hierarchical model and explain who shrinks most.
+- ☐ State the two surrogate-index assumptions and one way to validate them.
+- ☐ Give two mechanisms a surrogate index could miss.
+
+::: {.callout-tip collapse="true" title="Answers to the computational items"}
+Lerner: (p − c)/p = 1/3, so a 33% margin. Newsvendor: 9 / (9 + 3) = 0.75, so stock the 75th percentile of demand. Shrinkage factor B = τ² / (τ² + s²): units with the noisiest estimates (largest s) shrink most toward the group mean.
+:::
+
+## Recent papers for your notes
+
+Recent work on long-run effects and forecasting. Summaries are in my own words from abstracts and published descriptions; papers without links can be found by searching the title.
+
+### 1. Athey, Chetty, Imbens & Kang (2025), “The Surrogate Index: Combining Short-Term Proxies to Estimate Long-Term Treatment Effects More Rapidly and Precisely”
+
+- **Source:** accepted at the *Review of Economic Studies* (September 2025). [Accepted manuscript](https://www.restud.com/wp-content/uploads/2025/09/MS28843manuscript.pdf) · [NBER WP 26463](https://nber.org/papers/w26463.pdf)
+- **What it is:** the published version of the method in Section 4 of this lesson. It combines several short-run outcomes into a surrogate index, relates the surrogacy assumption to structural causal assumptions, characterizes the bias when assumptions fail, and gives ways to validate them with extra observed outcomes. In a California job-training experiment, outcomes from the first six quarters predict nine-year effects.
+- **Why it matters:** the standard reference for long-run effects from short experiments, a constant Amazon problem.
+- **Note prompts:** State the surrogacy and comparability assumptions. How do they validate them? Why can the index improve precision even when the long-run outcome is observed?
+
+### 2. Ansari et al. (2024), “Chronos: Learning the Language of Time Series”
+
+- **Source:** *Transactions on Machine Learning Research*; developed at Amazon.
+- **What it is:** a pretrained time-series foundation model: series are scaled and discretized into tokens, a language-model architecture is trained on many datasets, and it then forecasts new series without task-specific training, producing probabilistic forecasts.
+- **Why it matters:** Amazon’s own work on zero-shot forecasting, which matters for cold-start products (Section 5 of this lesson).
+- **Note prompts:** How are series turned into tokens? How does zero-shot accuracy compare with trained local models? When would you still prefer a hierarchical Bayesian model?
+
+### 3. Makridakis, Spiliotis & Assimakopoulos (2022), “M5 Accuracy Competition: Results, Findings, and Conclusions”
+
+- **Source:** *International Journal of Forecasting* 38(4).
+- **What it is:** results of a large forecasting competition on hierarchical retail sales data (Walmart), where gradient-boosted global models trained across many series dominated.
+- **Why it matters:** direct evidence on what works for retail demand forecasting, matching Section 2’s discussion of global models and hierarchies.
+- **Note prompts:** What did the winning methods have in common? How did they handle the hierarchy and intermittent demand? What lessons carry over to Amazon-scale catalogs?
+
+### 4. Athey, Chetty & Imbens, “Using Experiments to Correct for Selection in Observational Studies”
+
+- **Source:** arXiv:2006.09676 (revised May 2025); also listed in the Day 1 papers.
+- **Note prompt:** compare its approach to long-run effects with the surrogate index. Which would you choose when you have a long observational panel but only short experiments?
+
+## References
+- Andrews, I., Barahona, N., Gentzkow, M., Rambachan, A., & Shapiro, J. M. Causal interpretation of structural IV estimates. NBER Working Paper (verify number and year).
+- Borusyak, K., Cáceres Bravo, M., & Hull, P. (2025). Estimating demand with recentered instruments. Working paper.
+- Chen, J., & Roth, J. (2024). Logs with zeros? Some problems and solutions. *Quarterly Journal of Economics*, 139(2), 891–936.
+- Hull, P. *Applied Econometrics II* slides, Chapter 10 (Brown University, 2026), and *A Crash Course in Design-Based Econometrics* (2025). Summarized in our own words.
+- Kline, P., & Walters, C. R. (2016). Evaluating public programs with close substitutes: The case of Head Start. *Quarterly Journal of Economics*, 131(4), 1795–1848.
+- Kline, P., & Walters, C. R. (2019). On Heckits, LATE, and numerical equivalence. *Econometrica*, 87(2), 677–696.
+- Santos Silva, J. M. C., & Tenreyro, S. (2006). The log of gravity. *Review of Economics and Statistics*, 88(4), 641–658.
+- Wooldridge, J. M. (2023). Simple approaches to nonlinear difference-in-differences with panel data. *Econometrics Journal*, 26(3), C31–C66.
+
+- Ansari, A. F., et al. (2024). Chronos: Learning the language of time series. *Transactions on Machine Learning Research*.
+- Athey, S., Chetty, R., & Imbens, G. W. Using experiments to correct for selection in observational studies. arXiv:2006.09676 (revised 2025).
+- Athey, S., Chetty, R., Imbens, G. W., & Kang, H. (2025). The surrogate index: Combining short-term proxies to estimate long-term treatment effects more rapidly and precisely. *Review of Economic Studies* (accepted); NBER Working Paper 26463.
+- Berry, S. T. (1994). Estimating discrete-choice models of product differentiation. *RAND Journal of Economics*, 25(2), 242–262.
+- Berry, S., Levinsohn, J., & Pakes, A. (1995). Automobile prices in market equilibrium. *Econometrica*, 63(4), 841–890.
+- Croston, J. D. (1972). Forecasting and stock control for intermittent demands. *Operational Research Quarterly*, 23(3), 289–303.
+- Efron, B., & Morris, C. (1975). Data analysis using Stein's estimator and its generalizations. *Journal of the American Statistical Association*, 70(350), 311–319.
+- Fader, P. S., Hardie, B. G. S., & Lee, K. L. (2005). "Counting your customers" the easy way: An alternative to the Pareto/NBD model. *Marketing Science*, 24(2), 275–284.
+- Hyndman, R. J., & Athanasopoulos, G. (2021). *Forecasting: Principles and Practice* (3rd ed.). OTexts.
+- James, W., & Stein, C. (1961). Estimation with quadratic loss. *Proceedings of the Fourth Berkeley Symposium on Mathematical Statistics and Probability*, 1, 361–379.
+- Makridakis, S., Spiliotis, E., & Assimakopoulos, V. (2022). M5 accuracy competition: Results, findings, and conclusions. *International Journal of Forecasting*, 38(4), 1346–1364.
+- Salinas, D., Flunkert, V., Gasthaus, J., & Januschowski, T. (2020). DeepAR: Probabilistic forecasting with autoregressive recurrent networks. *International Journal of Forecasting*, 36(3), 1181–1191.
+- Wickramasuriya, S. L., Athanasopoulos, G., & Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. *Journal of the American Statistical Association*, 114(526), 804–819.

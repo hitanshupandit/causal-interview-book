@@ -1,0 +1,368 @@
+---
+title: "Day 6 — Machine learning for economists"
+---
+
+::: {.callout-note appearance="minimal"}
+Drill script: [`code/day06_drill.py`](code/day06_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+:::
+
+This lesson is self-contained and written for a PhD economist. It covers the ML an Amazon economist must speak fluently: how models generalize, how to evaluate them, and, most importantly, where prediction stops and causal inference has to take over. Budget 5–6 hours.
+
+## 1. Bias–variance, overfitting, and cross-validation
+
+Econometrics trains you to care about unbiased parameters; ML cares about out-of-sample prediction error. The bridge is the bias–variance decomposition, and the tool that makes it operational is cross-validation done correctly.
+
+### Theory
+
+**Decomposition.** For Y = f(X) + ε with Var(ε) = σ² and a fitted model f̂, expected test error at a point x is:
+
+$$
+E\big[(Y - \hat f(x))^2\big] = \underbrace{\big(E[\hat f(x)] - f(x)\big)^2}_{\text{bias}^2} + \underbrace{\operatorname{Var}(\hat f(x))}_{\text{variance}} + \underbrace{\sigma^2}_{\text{irreducible}}
+$$
+
+Flexible models (deep trees, many features) have low bias and high variance; constrained models (linear, heavily regularized) the reverse. Regularization deliberately accepts bias to cut variance, which is why the OLS instinct, “unbiased is best,” fails for prediction: with p close to n, OLS is unbiased but its variance is enormous.
+
+**Overfitting.** Training error always falls with complexity; test error falls then rises. The gap between them measures overfitting. A model can also *underfit*: high training error signals missing structure (nonlinearity, interactions).
+
+**Cross-validation (CV).** Split data into K folds; train on K − 1, evaluate on the held-out fold, rotate, and average. Use it to choose hyperparameters (the Lasso penalty, tree depth, learning rate), then evaluate the final model on a separate test set that was never used for choices.
+
+**The split must mimic deployment.** This is where most real-world mistakes happen:
+
+| Data structure | Wrong split | Right split |
+| --- | --- | --- |
+| Time series (demand, prices) | Random K-fold, so the model trains on the future | Rolling-origin (forward-chaining) splits |
+| Repeated customers or products | Rows of one customer in train and test | Grouped CV by customer or product |
+| Model will be used on new markets | Random split within existing markets | Hold out whole markets |
+| Hyperparameter search | Report the CV score used for tuning | Nested CV or a clean test set |
+
+**Double descent and modern practice.** Very large models (deep nets, big ensembles) can generalize well even when they interpolate training data. For tabular business data, gradient boosting with sensible regularization remains the strong default.
+
+### Applied: forecasting product demand
+
+A team reports a demand model with mean absolute percentage error of 8% from random 5-fold CV on daily product sales. Concerns:
+
+- Random folds let the model learn from days after the forecast date (leakage across time), and features like 7-day rolling averages overlap train and test.
+- Same products appear in train and test, so performance on new products is untested.
+- Fix: rolling-origin evaluation (train through week t, forecast weeks t + 1 to t + 4, roll forward) and a separate evaluation on products launched after the training period. Error will rise, often substantially; that is the honest number.
+
+**How to say it:** “I’d make the validation split mimic how the model will be used: forward-chaining splits for forecasts, grouped by customer when customers repeat, with a final test set untouched by tuning.”
+
+## 2. Model families: what to use and why
+
+You need to explain four model families clearly, know when each wins, and know what each costs in interpretability.
+
+### Theory
+
+**Regularized regression.** Minimize squared error plus a penalty on coefficients (features standardized first):
+
+$$
+\hat\beta = \arg\min_\beta \sum_i (y_i - x_i'\beta)^2 + \lambda\left[\alpha \sum_j |\beta_j| + (1-\alpha) \sum_j \beta_j^2\right]
+$$
+
+- **Lasso (α = 1):** the L1 penalty sets some coefficients exactly to zero, performing selection. With highly correlated features, it picks one somewhat arbitrarily, so the selected set is unstable.
+- **Ridge (α = 0):** shrinks all coefficients toward zero, never exactly; handles correlated features gracefully.
+- **Elastic net:** a mix; groups correlated features.
+- λ is chosen by cross-validation. Coefficients are biased toward zero by design.
+
+**Decision trees.** Recursively split the feature space to minimize impurity (squared error for regression, Gini or entropy for classification). They capture interactions and thresholds automatically but are high-variance: a small data change yields a different tree.
+
+**Random forests (bagging).** Average many deep trees, each trained on a bootstrap sample with a random subset of features considered at each split. Averaging de-correlated trees cuts variance. Robust with little tuning; out-of-bag error gives built-in validation.
+
+**Gradient boosting.** Build shallow trees sequentially, each fitting the residuals (more precisely, the negative gradient of the loss) of the current ensemble, scaled by a learning rate. Usually the most accurate method on tabular data. Key hyperparameters: learning rate, number of trees (with early stopping), tree depth, minimum leaf size, subsampling.
+
+| Model | Wins when | Costs |
+| --- | --- | --- |
+| Linear / logistic | Few features, roughly linear relations, need coefficients | Misses nonlinearity and interactions unless engineered |
+| Lasso / elastic net | Many features, sparse signal, need a simple model | Unstable selection; shrinkage bias |
+| Random forest | Quick robust baseline; noisy data | Less accurate than boosting; large models |
+| Gradient boosting | Best accuracy on tabular data | Needs tuning; overfits without early stopping |
+| Neural networks | Images, text, sequences, very large data | Data hungry; harder to tune and explain |
+
+**Interpretability tools.** Permutation importance (drop in performance when a feature is shuffled), partial dependence and accumulated local effects plots (average prediction as a feature varies), and SHAP values (additive attribution of each prediction to features). All describe the **model**, not the world. Section 4 explains why that distinction matters.
+
+### Applied: choosing a model for seller fraud detection
+
+- Data: hundreds of features (account age, listing velocity, price deviations, network links), strong interactions, heavy class imbalance.
+- Choice: gradient boosting as primary, with a regularized logistic model as an interpretable benchmark for investigators.
+- If boosting only marginally beats logistic, prefer logistic for transparency and stability; if it wins by a lot, the gap is evidence of interactions worth understanding (inspect with SHAP interaction values).
+
+**How to say it:** “For tabular data I’d start with a regularized logistic baseline and gradient boosting with early stopping. If boosting wins clearly, nonlinearity matters; if not, I’d keep the simpler, more stable model.”
+
+## 3. Evaluation: metrics, calibration, imbalance, leakage, and shift
+
+A model is only as good as the metric it is judged by. Economists add value here by tying evaluation to the decision the model feeds.
+
+### Theory
+
+**Classification metrics.**
+
+| Metric | Measures | Use when | Pitfall |
+| --- | --- | --- | --- |
+| Accuracy | Share correct | Balanced classes, equal error costs | Useless with imbalance (99% accuracy predicting “no fraud”) |
+| AUC (ROC) | Ranking quality: P(score of positive > score of negative) | Comparing rankers | Insensitive to calibration; can look good with rare positives |
+| Precision / recall; PR-AUC | Correct among flagged / share of positives caught | Rare positives (fraud, churn) | Depend on the threshold |
+| Log loss, Brier score | Quality of predicted probabilities | Probabilities feed decisions | Harder to explain |
+| Calibration curve | Predicted vs. observed rates by bin | Any decision using probabilities | A good ranker can be badly calibrated |
+
+**Decision-based evaluation.** The right threshold maximizes expected value, not F1. If a false positive costs C\_FP (a wrongly blocked good seller) and a false negative costs C\_FN (missed fraud), flag when p > C\_FP / (C\_FP + C\_FN). This requires calibrated probabilities; fix calibration with Platt scaling or isotonic regression on held-out data.
+
+**Class imbalance.** Prefer PR-AUC and cost-based thresholds to resampling. If you over- or under-sample for training, recalibrate predicted probabilities afterward, because sampling distorts base rates.
+
+**Leakage.** Any feature that would not be available at prediction time, or that encodes the label:
+
+- Target leakage: “support tickets in the 30 days after” as a churn predictor.
+- Temporal leakage: features computed using future data (full-period averages).
+- Preprocessing leakage: scaling or target encoding fit on the full dataset before splitting.
+
+Symptom: suspiciously high performance. In the drill, adding one leaked feature lifts AUC from 0.70 to 0.93.
+
+**Distribution shift.** Models degrade when inputs change (covariate shift: new markets, new products), when the input–label relation changes (concept drift: fraudsters adapt), or when the model’s own decisions change future data (feedback loops: a recommender trains on clicks it caused). Monitor input distributions and performance over time; for feedback loops, keep a small random-exploration share to collect unbiased data.
+
+### Applied: a fraud model with 99% accuracy
+
+Fraud is 1% of transactions. A model that flags nothing is 99% accurate. Evaluate instead with PR-AUC; precision at the operating threshold (how many flagged cases are really fraud, which determines investigator workload); recall (share of fraud dollars caught); and the threshold implied by costs. If blocking a legitimate seller costs $500 in lost sales and trust and a missed fraud case costs $2,000, flag when p > 500 / 2,500 = 0.2, using calibrated probabilities.
+
+**How to say it:** “With rare events I’d ignore accuracy, report PR-AUC and calibration, and set the threshold from the cost of each error type: p above C\_FP over C\_FP plus C\_FN.”
+
+## 4. Prediction vs. causation
+
+This is where an economist earns a seat next to ML scientists: knowing which questions prediction answers, which it cannot, and how to use ML inside causal inference without breaking inference.
+
+### Theory
+
+**ŷ problems vs. β̂ problems (Mullainathan & Spiess, 2017).** Prediction targets E\[Y | X\]; causal inference targets how Y changes when we intervene on D. A model can predict perfectly while every coefficient is uninterpretable, because correlated features trade off arbitrarily. Kleinberg et al. (2015) call decisions that only need a forecast *prediction policy problems*: whom to audit, how much stock to hold. Decisions that require knowing what an action changes (should we send this customer a coupon?) are causal problems.
+
+**Why SHAP and feature importance are not causal.** They decompose the model’s prediction, which reflects correlations in the training data. If price is the top feature in a demand model, that may reflect dynamic pricing responding to demand (Day 4), not the effect of changing price. Using it to set prices confuses the predictor with the lever.
+
+**Post-selection inference.** Selecting controls with Lasso, then running OLS and reporting conventional standard errors, is invalid:
+
+- Lasso on the outcome drops controls with modest effects on Y even if they strongly predict treatment D. Omitting them causes omitted variable bias (γ small but δ large, so γδ still matters).
+- Selection is data-dependent, so the reported standard errors ignore model-selection uncertainty.
+
+**Double selection (Belloni, Chernozhukov & Hansen, 2014).**
+
+1. Lasso of Y on X: keep selected controls S\_Y.
+2. Lasso of D on X: keep selected controls S\_D.
+3. OLS of Y on D and the union S\_Y ∪ S\_D, with robust standard errors.
+
+Step 2 protects against dropping confounders that matter mainly through D. Under approximate sparsity, the estimate is √n-consistent with valid confidence intervals. It is the linear special case of double/debiased ML (Day 7).
+
+**In the drill:** with 100 candidate controls, 5 of which strongly drive treatment but only weakly affect the outcome, naive post-Lasso averages 0.73 against a true 0.5, and its 95% intervals cover the truth in only 1% of simulations. Double selection averages 0.48 with 95% coverage.
+
+**Where ML legitimately helps causal work:**
+
+| Use | Example | Condition |
+| --- | --- | --- |
+| Nuisance functions | Propensity scores and outcome models in AIPW/DML | Cross-fitting; orthogonal scores |
+| Variance reduction | Predicted outcome as a CUPED covariate | Uses pre-treatment data only |
+| Heterogeneity | Causal forests for CATEs (Day 7) | Honest estimation; validate in new data |
+| First stages | Predicting treatment from many instruments | Guard against overfitting (split samples) |
+| Proxies and measurement | Text or image models measuring outcomes | Validate measurement error |
+
+**How to say it:** “Feature importance tells me what the model uses to predict, not what happens if we change it. When I use ML for causal questions, it estimates nuisance functions inside an orthogonal, cross-fitted estimator such as double selection or DML, so the inference stays valid.”
+
+## 5. End-to-end case: from a churn model to retention decisions
+
+**Prompt:** “We built a model that predicts which Prime members will cancel next month. The marketing team wants to send a discount to the top 10% riskiest members. Is that the right approach?”
+
+**1. Evaluate the prediction model properly.**
+
+- Validation by time: train on months 1–12, test on month 13+, grouped by member.
+- Metrics: PR-AUC (cancellation is rare), calibration (the decision uses probabilities), precision and recall at the top decile.
+- Leakage audit: no features built from the cancellation flow itself (visits to the cancellation page are near-label).
+
+**2. Recognize the decision is causal, not predictive.** Who to target depends on who *responds* to the discount, not who is likely to cancel. Four segments:
+
+| Segment | Without discount | With discount | Value of targeting |
+| --- | --- | --- | --- |
+| Persuadables | Cancel | Stay | Positive: the only group where the discount pays |
+| Sure things | Stay | Stay | Negative: discount cost with no benefit |
+| Lost causes | Cancel | Cancel | Negative: discount wasted |
+| Sleeping dogs | Stay | Cancel | Negative: the offer prompts them to reconsider |
+
+High churn risk overlaps heavily with lost causes. Targeting by risk can waste most of the budget.
+
+**3. Design for the causal question.**
+
+- Run a randomized test: among members across the risk distribution, randomize the discount.
+- Estimate heterogeneous effects (uplift) by segment or with causal forests (Day 7).
+- Target where the expected incremental retained value exceeds the discount cost: τ(x) × member value > cost.
+
+**4. Use the prediction model where it fits.** The churn model is still valuable: forecasting cancellations for financial planning (a prediction problem), and as a feature for the uplift model, since response may vary with risk.
+
+**5. Recommendation.** “Don’t target by churn risk alone. Run a randomized discount test across risk levels, estimate who is persuadable, and target by predicted uplift times member value. Keep the churn model for forecasting.”
+
+**How to say it (30-second version):** “The churn model answers who will leave; the decision needs to know who stays *because of* the discount. Those are different people. I’d randomize the offer, estimate uplift, and target on incremental value, using the churn score as one input.”
+
+## 6. Practice questions with model answers
+
+Answer each aloud in 6–10 minutes, then open the model answer.
+
+**Q1 (medium).** Explain the bias–variance trade-off using a churn model.
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Expected test error = bias² + variance + noise. A logistic model with five features is stable across samples (low variance) but misses thresholds and interactions such as “long tenure but recent delivery problems” (high bias). A deep tree on 500 features fits training data almost perfectly but changes a lot with new data (high variance). Regularization, ensembling (forests average away variance; boosting reduces bias gradually with shrinkage), and cross-validated tuning find the sweet spot. Validate on later months, grouped by member, because that is how the model is used.
+:::
+
+**Q2 (medium).** When would you pick gradient boosting over logistic regression, and what do you give up?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Boosting when there are many features, nonlinearities, and interactions, and accuracy matters: typical of fraud, demand, and ranking problems. You give up simple coefficients, some stability, and ease of explanation, and you take on tuning and overfitting risk. Practical approach: fit both; if boosting wins only marginally, prefer logistic; if it wins clearly, that reveals structure worth investigating. Either way, check calibration, since boosted probabilities can be miscalibrated.
+:::
+
+**Q3 (medium).** A fraud model has 99% accuracy. Why might it be useless?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+With 1% fraud, predicting “no fraud” always gives 99% accuracy. Evaluate with PR-AUC, precision and recall at the operating threshold, and fraud dollars caught. Set the threshold from error costs, flagging when p > C\_FP / (C\_FP + C\_FN), which needs calibrated probabilities. Also check for leakage and for drift as fraudsters adapt.
+:::
+
+**Q4 (high).** A colleague uses Lasso to pick controls, then runs OLS and reports p-values. What’s wrong, and how does double selection fix it?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+Lasso on the outcome drops controls with small outcome coefficients even if they strongly predict treatment; omitting them leaves omitted-variable bias (small γ times large δ). The reported standard errors also ignore selection. Double selection runs Lasso of Y on X and of D on X, then OLS of Y on D plus the union of selected controls. Under approximate sparsity this gives √n-consistent estimates with valid intervals; it is the linear case of DML’s orthogonalization. In simulations like the drill, naive post-Lasso can have near-zero coverage while double selection achieves nominal 95%.
+:::
+
+**Q5 (high).** SHAP values show price is the top feature in a demand model. Can you use that to set prices?
+
+::: {.callout-tip collapse="true" title="Model answer"}
+No. SHAP attributes the model’s predictions to features based on observed correlations. Prices respond to demand (dynamic pricing, promotions), so price’s predictive role mixes the causal effect with reverse causality and confounding; its sign can even be wrong. Setting prices requires a causal elasticity: randomized price tests, an instrument such as cost shocks, or DML with a credible identification argument. The demand model is still useful for forecasting, as a nuisance model inside DML, or as a CUPED covariate.
+:::
+
+## 7. Coding drill: boosting, leakage, and double selection
+
+This 45-minute drill compares models on a churn problem, shows how leakage inflates performance, and runs 200 simulations comparing naive post-Lasso with double selection. Python with numpy, statsmodels, and scikit-learn; Part C takes about 25 seconds.
+
+```{.python}
+import numpy as np
+import statsmodels.api as sm
+from sklearn.linear_model import LassoCV, LogisticRegression
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import roc_auc_score, brier_score_loss
+
+rng = np.random.default_rng(6)
+
+# ===== Part A: logistic vs. gradient boosting for churn =====
+n, p = 30_000, 10
+X = rng.normal(size=(n, p))
+# churn depends on a threshold and an interaction a linear model can't see
+lin = -1 + 0.8 * X[:, 0] - 0.5 * X[:, 1] + 1.2 * (X[:, 2] > 1) + 1.0 * X[:, 3] * X[:, 4]
+y = rng.binomial(1, 1 / (1 + np.exp(-lin)))
+Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.3, random_state=0)
+logit = LogisticRegression(max_iter=1000).fit(Xtr, ytr)
+gbm = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05).fit(Xtr, ytr)
+for name, m in [("Logistic", logit), ("Boosting", gbm)]:
+    pr = m.predict_proba(Xte)[:, 1]
+    print(f"{name:9s} test AUC {roc_auc_score(yte, pr):.3f}  "
+          f"Brier {brier_score_loss(yte, pr):.4f}")
+
+# ===== Part B: leakage inflates performance =====
+leak = y + rng.normal(0, 0.5, n)   # e.g. a feature built after the churn event
+Xl = np.column_stack([X, leak])
+Xtr2, Xte2, ytr2, yte2 = train_test_split(Xl, y, test_size=0.3, random_state=0)
+pr = LogisticRegression(max_iter=1000).fit(Xtr2, ytr2).predict_proba(Xte2)[:, 1]
+print(f"With a leaked feature: test AUC {roc_auc_score(yte2, pr):.3f}")
+
+# ===== Part C: post-Lasso inference vs. double selection =====
+def one_sim(seed):
+    r = np.random.default_rng(seed)
+    n, p, tau = 300, 100, 0.5
+    Xs = r.normal(size=(n, p))
+    beta_y = np.zeros(p); beta_y[:5] = 0.3     # weak effects on outcome
+    beta_d = np.zeros(p); beta_d[:5] = 1.0     # strong effects on treatment
+    d = Xs @ beta_d + r.normal(size=n)
+    yy = tau * d + Xs @ beta_y + r.normal(size=n)
+    # naive: Lasso of y on [d, X], keep selected X, then OLS
+    las = LassoCV(cv=5, random_state=0).fit(np.column_stack([d, Xs]), yy)
+    sel = np.where(las.coef_[1:] != 0)[0]
+    naive = sm.OLS(yy, sm.add_constant(np.column_stack([d, Xs[:, sel]]))).fit()
+    # double selection: union of controls predicting y and predicting d
+    s_y = np.where(LassoCV(cv=5, random_state=0).fit(Xs, yy).coef_ != 0)[0]
+    s_d = np.where(LassoCV(cv=5, random_state=0).fit(Xs, d).coef_ != 0)[0]
+    u = np.union1d(s_y, s_d)
+    ds = sm.OLS(yy, sm.add_constant(np.column_stack([d, Xs[:, u]]))).fit(cov_type="HC1")
+    covers = lambda f: abs(f.params[1] - tau) < 1.96 * f.bse[1]
+    return naive.params[1], covers(naive), ds.params[1], covers(ds)
+
+res = np.array([one_sim(s) for s in range(200)])
+print(f"Naive post-Lasso: mean {res[:, 0].mean():.3f}, coverage {res[:, 1].mean():.2f}")
+print(f"Double selection: mean {res[:, 2].mean():.3f}, coverage {res[:, 3].mean():.2f}")
+```
+
+**Results from a test run (seed 6)**
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| Logistic: test AUC / Brier | 0.701 / 0.2031 | Misses the threshold and interaction |
+| Boosting: test AUC / Brier | 0.763 / 0.1843 | Captures nonlinear structure |
+| AUC with one leaked feature | 0.934 | Too good to be true is a leakage warning |
+| Naive post-Lasso: mean estimate / 95% CI coverage | 0.726 / 1% | Badly biased; intervals are wrong (truth 0.5) |
+| Double selection: mean estimate / coverage | 0.479 / 95% | Valid inference |
+
+**Extensions**
+
+1. Plot a calibration curve (`sklearn.calibration.calibration_curve`) for both models and apply isotonic calibration to the boosting model.
+2. Add the interaction X3 × X4 as a feature to the logistic model and see how much of the gap closes.
+3. In Part C, raise `beta_y[:5]` to 1.0 and observe that naive post-Lasso improves: the failure is specific to controls that matter more for treatment than for the outcome.
+
+## 8. Self-check quiz
+
+Ready for Day 7 if you can answer 8 of these 10 without looking back.
+
+- ☐ Write the bias–variance decomposition and explain why regularization can lower test error.
+- ☐ How should you cross-validate a weekly demand forecast, and why not random folds?
+- ☐ Contrast Lasso and Ridge; what happens to Lasso with correlated features?
+- ☐ Explain how gradient boosting builds its ensemble and name its key hyperparameters.
+- ☐ Why can a model with high AUC still give bad decisions?
+- ☐ Derive the cost-based classification threshold.
+- ☐ Give three types of leakage with an e-commerce example of each.
+- ☐ What is a prediction policy problem? Give one example and one counterexample.
+- ☐ Describe the three steps of double selection and why step 2 matters.
+- ☐ Why are SHAP values not causal effects?
+
+::: {.callout-tip collapse="true" title="Answers to the trickier items"}
+Threshold: flag when p × C\_FN > (1 − p) × C\_FP, that is, p > C\_FP / (C\_FP + C\_FN). High AUC, bad decisions: AUC measures ranking, not calibration or the value of the actions taken. Prediction policy problem: forecasting inventory needs (prediction suffices); deciding whom to give a coupon requires knowing who responds (causal).
+:::
+
+## Recent papers for your notes
+
+Recent work on prediction methods an economist should know. Summaries are in my own words from abstracts and published descriptions; papers without links can be found by searching the title.
+
+### 1. Hollmann, Müller, Purucker, Krishnakumar, Körfer, Hoo, Schirrmeister & Hutter (2025), “Accurate Predictions on Small Data with a Tabular Foundation Model” (TabPFN)
+
+- **Source:** *Nature* 637: 319–326 (open access). [PubMed](https://pubmed.ncbi.nlm.nih.gov/39780007/)
+- **What it is:** a transformer trained on over 100 million synthetic tabular datasets, which then predicts on a new table through in-context learning (no task-specific training). It reports beating tuned gradient-boosted trees on datasets of up to 10,000 rows, at a fraction of the compute. A 2025 follow-up (TabPFN-2.5) extends it.
+- **Why it matters:** challenges the Day 6 default that gradient boosting always wins on tabular data, at least for small datasets.
+- **Note prompts:** What is in-context learning for tables? Where does TabPFN stop being competitive (size limits)? What would you check before using it for a business model?
+
+### 2. Grinsztajn, Oyallon & Varoquaux (2022), “Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data?”
+
+- **Source:** NeurIPS 2022, Datasets and Benchmarks track.
+- **What it is:** a benchmark study explaining tree models’ advantage on tabular data: robustness to uninformative features, ability to fit irregular functions, and sensitivity to data orientation.
+- **Why it matters:** gives reasons, not just a rule of thumb, for choosing boosting; read alongside paper 1.
+- **Note prompts:** List the three properties that favour trees. Does TabPFN overturn them, or only for small data?
+
+### 3. Ludwig & Mullainathan (2024), “Machine Learning as a Tool for Hypothesis Generation”
+
+- **Source:** *Quarterly Journal of Economics* 139(2).
+- **What it is:** uses an ML model’s predictions (judges’ detention decisions predicted from defendants’ mugshots) to discover features humans respond to, turning them into hypotheses tested with conventional methods.
+- **Why it matters:** a fresh role for ML in economics beyond prediction and nuisance estimation, which makes good interview material for “how would you use ML as an economist?”.
+- **Note prompts:** What were the steps from prediction to interpretable hypothesis? How did they validate that the hypothesis was real?
+
+### 4. Angelopoulos & Bates (2023), “Conformal Prediction: A Gentle Introduction”
+
+- **Source:** *Foundations and Trends in Machine Learning*.
+- **What it is:** an introduction to conformal prediction, which wraps any ML model to produce prediction intervals with guaranteed coverage under exchangeability, without distributional assumptions.
+- **Why it matters:** gives distribution-free uncertainty for any forecast or classifier, which connects to Day 8’s need for prediction intervals in inventory decisions.
+- **Note prompts:** Write the split-conformal algorithm in four steps. What does exchangeability rule out (hint: time series drift)? How do conformal quantiles relate to the newsvendor quantile?
+
+## References
+
+- Angelopoulos, A. N., & Bates, S. (2023). Conformal prediction: A gentle introduction. *Foundations and Trends in Machine Learning*, 16(4), 494–591.
+- Belloni, A., Chernozhukov, V., & Hansen, C. (2014). Inference on treatment effects after selection among high-dimensional controls. *Review of Economic Studies*, 81(2), 608–650.
+- Grinsztajn, L., Oyallon, E., & Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? *Advances in Neural Information Processing Systems 35* (Datasets and Benchmarks Track).
+- Hastie, T., Tibshirani, R., & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.). Springer.
+- Hollmann, N., Müller, S., Purucker, L., Krishnakumar, A., Körfer, M., Hoo, S. B., Schirrmeister, R. T., & Hutter, F. (2025). Accurate predictions on small data with a tabular foundation model. *Nature*, 637, 319–326.
+- Kleinberg, J., Ludwig, J., Mullainathan, S., & Obermeyer, Z. (2015). Prediction policy problems. *American Economic Review*, 105(5), 491–495.
+- Ludwig, J., & Mullainathan, S. (2024). Machine learning as a tool for hypothesis generation. *Quarterly Journal of Economics*, 139(2), 751–827.
+- Mullainathan, S., & Spiess, J. (2017). Machine learning: An applied econometric approach. *Journal of Economic Perspectives*, 31(2), 87–106.
