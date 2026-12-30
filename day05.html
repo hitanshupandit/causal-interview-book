@@ -296,9 +296,17 @@ window.Quarto = {
   <li><a href="#theory-3" id="toc-theory-3" class="nav-link" data-scroll-target="#theory-3">Theory</a></li>
   <li><a href="#applied-in-the-drill" id="toc-applied-in-the-drill" class="nav-link" data-scroll-target="#applied-in-the-drill">Applied: in the drill</a></li>
   </ul></li>
+  <li><a href="#b.-continuous-treatments-dose-response-and-what-regressions-average" id="toc-b.-continuous-treatments-dose-response-and-what-regressions-average" class="nav-link" data-scroll-target="#b.-continuous-treatments-dose-response-and-what-regressions-average">4b. Continuous treatments: dose-response and what regressions average</a>
+  <ul class="collapse">
+  <li><a href="#theory-4" id="toc-theory-4" class="nav-link" data-scroll-target="#theory-4">Theory</a></li>
+  <li><a href="#applied-how-deep-should-a-discount-be" id="toc-applied-how-deep-should-a-discount-be" class="nav-link" data-scroll-target="#applied-how-deep-should-a-discount-be">Applied: how deep should a discount be?</a></li>
+  </ul></li>
   <li><a href="#end-to-end-case-launching-a-grocery-service-in-one-country" id="toc-end-to-end-case-launching-a-grocery-service-in-one-country" class="nav-link" data-scroll-target="#end-to-end-case-launching-a-grocery-service-in-one-country">5. End-to-end case: launching a grocery service in one country</a></li>
   <li><a href="#practice-questions-with-model-answers" id="toc-practice-questions-with-model-answers" class="nav-link" data-scroll-target="#practice-questions-with-model-answers">6. Practice questions with model answers</a></li>
-  <li><a href="#coding-drill-aipw-and-synthetic-control" id="toc-coding-drill-aipw-and-synthetic-control" class="nav-link" data-scroll-target="#coding-drill-aipw-and-synthetic-control">7. Coding drill: AIPW and synthetic control</a></li>
+  <li><a href="#coding-drill-aipw-and-synthetic-control" id="toc-coding-drill-aipw-and-synthetic-control" class="nav-link" data-scroll-target="#coding-drill-aipw-and-synthetic-control">7. Coding drill: AIPW and synthetic control</a>
+  <ul class="collapse">
+  <li><a href="#part-c-continuous-treatment" id="toc-part-c-continuous-treatment" class="nav-link" data-scroll-target="#part-c-continuous-treatment">Part C: continuous treatment</a></li>
+  </ul></li>
   <li><a href="#self-check-quiz" id="toc-self-check-quiz" class="nav-link" data-scroll-target="#self-check-quiz">8. Self-check quiz</a></li>
   <li><a href="#recent-papers-for-your-notes" id="toc-recent-papers-for-your-notes" class="nav-link" data-scroll-target="#recent-papers-for-your-notes">Recent papers for your notes</a>
   <ul class="collapse">
@@ -348,7 +356,7 @@ window.Quarto = {
 <i class="callout-icon no-icon"></i>
 </div>
 <div class="callout-body-container">
-<p>Drill script: <a href="code/day05_drill.py"><code>code/day05_drill.py</code></a>. Every results table in this chapter is the actual output of that code (see <a href="./index.html#accuracy">About this book</a>).</p>
+<p>Drill scripts: <a href="code/day05_drill.py"><code>code/day05_drill.py</code></a>, <a href="code/day05_continuous_drill.py"><code>code/day05_continuous_drill.py</code></a>. Every results table in this chapter is the actual output of that code (see <a href="./index.html#accuracy">About this book</a>).</p>
 </div>
 </div>
 </div>
@@ -643,6 +651,113 @@ window.Quarto = {
 <p><strong>How to say it:</strong> “With one treated country, I’d build a synthetic control from a pre-specified donor pool, show the pre-period fit, and do placebo-in-space inference, being clear that with 15 donors, p can’t go below 0.06. If fit is imperfect, I’d use augmented synthetic control.”</p>
 </section>
 </section>
+<section id="b.-continuous-treatments-dose-response-and-what-regressions-average" class="level2">
+<h2 class="anchored" data-anchor-id="b.-continuous-treatments-dose-response-and-what-regressions-average">4b. Continuous treatments: dose-response and what regressions average</h2>
+<p>Many Amazon “treatments” are amounts, not switches: discount depth, ad spend, delivery days, a fee level, price. Three things change when the treatment is continuous: what you want to estimate, what a regression slope actually estimates, and how you adjust for confounding.</p>
+<section id="theory-4" class="level3">
+<h3 class="anchored" data-anchor-id="theory-4">Theory</h3>
+<p><strong>Estimands.</strong> With potential outcomes <span class="math inline">\(Y(d)\)</span> for every dose <span class="math inline">\(d\)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Estimand</th>
+<th>Definition</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Dose-response curve</td>
+<td><span class="math inline">\(\mu(d) = E[Y(d)]\)</span></td>
+<td>What if everyone got dose <span class="math inline">\(d\)</span>? (Set a uniform discount.)</td>
+</tr>
+<tr class="even">
+<td>Average derivative</td>
+<td><span class="math inline">\(E[\mu'(D)]\)</span>, or <span class="math inline">\(E[\partial Y(d)/\partial d \mid_{d=D}]\)</span></td>
+<td>Effect of a small increase for everyone, at their current dose</td>
+</tr>
+<tr class="odd">
+<td>Incremental (shift) effect</td>
+<td><span class="math inline">\(E[Y(D + \delta)] - E[Y(D)]\)</span></td>
+<td>What if everyone got <span class="math inline">\(\delta\)</span> more than today? (A policy that shifts doses rather than fixing them; Díaz Muñoz &amp; van der Laan, 2012)</td>
+</tr>
+<tr class="even">
+<td>Effect on the treated at dose <span class="math inline">\(d\)</span></td>
+<td><span class="math inline">\(E[Y(d) - Y(0) \mid D = d]\)</span></td>
+<td>Value of the doses actually given; the DiD analogue needs extra assumptions (Callaway, Goodman-Bacon &amp; Sant’Anna; Day 3)</td>
+</tr>
+</tbody>
+</table>
+<p>The shift effect is often the most useful for decisions: it only asks about doses near those already observed, so it needs much weaker overlap than the full curve.</p>
+<p><strong>What a regression slope averages.</strong> Regress Y on D. Even if D is randomized, the slope is not the average marginal effect. It is a weighted average of marginal effects along the dose distribution (Yitzhaki, 1996; Angrist &amp; Krueger, 1999):</p>
+<p><span class="math display">\[
+\beta_{OLS} = \int \mu'(t)\, \omega(t)\, dt, \qquad \omega(t) = \frac{\operatorname{Cov}\big(\mathbf 1[D \ge t],\, D\big)}{\operatorname{Var}(D)} = \frac{\big(E[D \mid D \ge t] - E[D]\big)\Pr(D \ge t)}{\operatorname{Var}(D)} \ge 0
+\]</span></p>
+<p>The weights are non-negative and integrate to one, but they peak near the middle of the dose distribution and vanish in the tails, so the slope underweights the marginal effects at low and high doses. With controls, the same result holds with D replaced by its residual given the controls, provided <span class="math inline">\(E[D \mid X]\)</span> is linear (or the controls are saturated), the continuous-treatment version of Angrist’s (1998) variance weights (Day 1, Section 4). Yitzhaki’s motivating example: with income as the regressor, the top income groups dominate the slope.</p>
+<p><strong>Identification.</strong> The continuous analogue of unconfoundedness is <em>weak unconfoundedness</em>, <span class="math inline">\(Y(d) \perp D \mid X\)</span> for each <span class="math inline">\(d\)</span>. You need it dose by dose, not jointly. Overlap becomes much more demanding: every type of unit needs a positive density of receiving each dose you want to evaluate, <span class="math inline">\(f(d \mid x) &gt; 0\)</span>. For the full curve, that is rarely plausible at extreme doses.</p>
+<p><strong>Estimators.</strong></p>
+<ul>
+<li><strong>Generalized propensity score (GPS; Hirano &amp; Imbens, 2004).</strong> Model the dose given covariates, <span class="math inline">\(r(d, x) = f_{D \mid X}(d \mid x)\)</span>. Regress Y on D and <span class="math inline">\(R = r(D, X)\)</span> flexibly, then average the fitted values over the sample at each dose: <span class="math inline">\(\hat\mu(d) = \frac{1}{n}\sum_i \hat E[Y \mid D = d, R = \hat r(d, X_i)]\)</span>. The GPS balances covariates <em>within</em> dose levels, as the binary propensity score does, but the estimate depends on two specifications: the dose model and the outcome-on-GPS regression.</li>
+<li><strong>Outcome modelling (g-computation).</strong> Fit <span class="math inline">\(E[Y \mid D, X]\)</span> flexibly and average predictions at each dose or shifted dose. Efficient if right, silently extrapolating if wrong.</li>
+<li><strong>Doubly robust kernel estimation (Kennedy, Ma, McHugh &amp; Small, 2017).</strong> Build a doubly robust pseudo-outcome from both models and smooth it over the dose, the continuous analogue of AIPW (Section 3). With machine-learned nuisances this is the modern default for the curve, with cross-fitting as in Day 7.</li>
+<li><strong>Partially linear DML (Day 7)</strong> gives a single number, a variance-weighted average effect like the OLS slope above, not the curve.</li>
+</ul>
+</section>
+<section id="applied-how-deep-should-a-discount-be" class="level3">
+<h3 class="anchored" data-anchor-id="applied-how-deep-should-a-discount-be">Applied: how deep should a discount be?</h3>
+<p>Discounts are targeted at price-sensitive customers, who also spend more, and the true dose-response is concave. In the drill (Section 7, Part C):</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity</th>
+<th>Value</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Naive slope of spend on discount depth</td>
+<td>1.281</td>
+<td>Confounded by targeting</td>
+</tr>
+<tr class="even">
+<td>Slope controlling for price sensitivity</td>
+<td>0.885 (SE 0.008)</td>
+<td>Unconfounded, but a weighted average of marginal effects</td>
+</tr>
+<tr class="odd">
+<td>Average derivative <span class="math inline">\(E[\mu'(D)]\)</span></td>
+<td>1.049</td>
+<td>The slope is 16% lower because its weights peak mid-range, where the curve is flatter than at low doses</td>
+</tr>
+<tr class="even">
+<td>Shift every discount up by 2 points: truth / outcome model / 2 × slope</td>
+<td>1.992 / 1.978 / 1.770</td>
+<td>Use the shift estimand, not a linear extrapolation</td>
+</tr>
+</tbody>
+</table>
+<p>The dose-response curve at 5, 10, 15 and 20 points is recovered closely by the outcome model (within 0.06), which in this simulation has the right functional form by construction. The GPS estimator is off by up to 1.6 at the low end, a reminder that it rests on two models. For decisions:</p>
+<ol type="1">
+<li>Decide the question first. “Should we move everyone to a 15% discount?” needs <span class="math inline">\(\mu(15)\)</span>; “should we deepen discounts a little?” needs the shift effect, which is far easier to estimate credibly.</li>
+<li>Check dose overlap by covariate group (histograms of dose within strata) and restrict the curve to the range with support.</li>
+<li>Estimate with a doubly robust method and cross-fitting; report the curve with pointwise intervals, plus the shift effect.</li>
+<li>Never read the OLS slope as “the effect of one more point of discount”: it is a particular weighted average of marginal effects that may not match any policy.</li>
+<li>Where possible, randomize doses (for example, several discount levels in an experiment), which turns the curve into a set of simple comparisons.</li>
+</ol>
+<p><strong>How to say it:</strong> “With a continuous treatment I’d first pick the estimand: the full dose-response, the average marginal effect, or the effect of shifting everyone’s dose a little, which needs the least overlap. A regression slope is a variance-weighted average of marginal effects, so I wouldn’t read it as any of those. I’d estimate the curve with a doubly robust method on the range of doses with support, and report the shift effect for the decision.”</p>
+</section>
+</section>
 <section id="end-to-end-case-launching-a-grocery-service-in-one-country" class="level2">
 <h2 class="anchored" data-anchor-id="end-to-end-case-launching-a-grocery-service-in-one-country">5. End-to-end case: launching a grocery service in one country</h2>
 <p><strong>Prompt:</strong> “Amazon launched a same-day grocery delivery service in Spain only, 12 months ago. Did it increase total Amazon spending per active customer in Spain, and was it worth it?”</p>
@@ -905,10 +1020,72 @@ window.Quarto = {
 <li>Compute standardized mean differences before and after IPW weighting.</li>
 <li>Make the treated country an outlier (multiply its loading by 2) and see synthetic control’s pre-period fit fail.</li>
 </ol>
+<section id="part-c-continuous-treatment" class="level3">
+<h3 class="anchored" data-anchor-id="part-c-continuous-treatment">Part C: continuous treatment</h3>
+<p>The script <code>code/day05_continuous_drill.py</code> simulates 40,000 customers. Discount depth <span class="math inline">\(D\)</span> (log-normal, mean 9.9 points, 5th–95th percentile 4.5–18.3) is targeted on price sensitivity <span class="math inline">\(X\)</span>, and spend follows <span class="math inline">\(\mu(d) = 20\log(1 + d/10) + 3X + \varepsilon\)</span>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>ctrl <span class="op">=</span> smf.ols(<span class="st">"y ~ d + x"</span>, df).fit(cov_type<span class="op">=</span><span class="st">"HC1"</span>)          <span class="co"># a weighted average of mu'(d)</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>fs <span class="op">=</span> smf.ols(<span class="st">"np.log(d) ~ x"</span>, df).fit()                      <span class="co"># dose model for the GPS</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"r"</span>] <span class="op">=</span> stats.norm.pdf(np.log(df.d), fs.fittedvalues, np.sqrt(fs.scale)) <span class="op">/</span> df.d</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>gps <span class="op">=</span> smf.ols(<span class="st">"y ~ d + I(d**2) + r + I(r**2) + d:r"</span>, df).fit()</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>om <span class="op">=</span> smf.ols(<span class="st">"y ~ bs(d, df=5, lower_bound=0, upper_bound=UB) + x"</span>, df).fit()</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>shift <span class="op">=</span> (om.predict(df.assign(d<span class="op">=</span>df.d <span class="op">+</span> <span class="dv">2</span>)) <span class="op">-</span> om.predict(df)).mean()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity (seed 5)</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Naive slope / slope with control</td>
+<td>1.281 / 0.885 (SE 0.008)</td>
+</tr>
+<tr class="even">
+<td>Average derivative / marginal effect at the mean dose / variance-weighted target</td>
+<td>1.049 / 1.005 / 0.893</td>
+</tr>
+<tr class="odd">
+<td>Implied weights peak at dose</td>
+<td>10.2</td>
+</tr>
+<tr class="even">
+<td>Dose-response at d = 5, 10, 15, 20: truth</td>
+<td>8.11, 13.86, 18.33, 21.97</td>
+</tr>
+<tr class="odd">
+<td>GPS estimate</td>
+<td>6.50, 14.74, 19.13, 22.58</td>
+</tr>
+<tr class="even">
+<td>Outcome-model estimate</td>
+<td>8.15, 13.92, 18.31, 21.95</td>
+</tr>
+<tr class="odd">
+<td>Naive local mean of Y near each dose</td>
+<td>5.80, 14.38, 20.33, 25.09</td>
+</tr>
+<tr class="even">
+<td>Shift D → D + 2: truth / outcome model / 2 × slope</td>
+<td>1.992 / 1.978 / 1.770</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Extensions</strong></p>
+<ol type="1">
+<li>Randomize the dose (drop <span class="math inline">\(x\)</span> from the dose equation) and check that the plain slope still differs from the average derivative.</li>
+<li>Misspecify the outcome model (linear in <span class="math inline">\(d\)</span>) and compare its dose-response with the GPS estimate.</li>
+<li>Implement the Kennedy et al.&nbsp;(2017) doubly robust pseudo-outcome with a kernel smoother and compare all three estimators.</li>
+</ol>
+</section>
 </section>
 <section id="self-check-quiz" class="level2">
 <h2 class="anchored" data-anchor-id="self-check-quiz">8. Self-check quiz</h2>
-<p>Ready for Day 6 if you can answer 8 of these 10 without looking back.</p>
+<p>Ready for Day 6 if you can answer 10 of these 12 without looking back.</p>
 <ul class="task-list">
 <li><label><input type="checkbox">State unconfoundedness and overlap, and say which one you can check in the data.</label></li>
 <li><label><input type="checkbox">Why is the propensity score a “balancing score”?</label></li>
@@ -920,6 +1097,8 @@ window.Quarto = {
 <li><label><input type="checkbox">Why does synthetic control restrict weights to be non-negative and sum to one?</label></li>
 <li><label><input type="checkbox">What is the smallest permutation p-value with 9 donors?</label></li>
 <li><label><input type="checkbox">Name two situations where synthetic control fails.</label></li>
+<li><label><input type="checkbox">With a continuous treatment, what does an OLS slope average over, and why is it not the average marginal effect?</label></li>
+<li><label><input type="checkbox">Why does the shift (incremental) effect need weaker overlap than the full dose-response curve?</label></li>
 </ul>
 <div class="callout callout-style-simple callout-tip callout-titled" title="Answers to the trickier items">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
@@ -1043,6 +1222,11 @@ window.Quarto = {
 <section id="references" class="level2">
 <h2 class="anchored" data-anchor-id="references">References</h2>
 <ul>
+<li><p>Angrist, J. D., &amp; Krueger, A. B. (1999). Empirical strategies in labor economics. In O. Ashenfelter &amp; D. Card (Eds.), <em>Handbook of Labor Economics</em> (Vol. 3A, Ch. 23). Elsevier.</p></li>
+<li><p>Díaz Muñoz, I., &amp; van der Laan, M. J. (2012). Population intervention causal effects based on stochastic interventions. <em>Biometrics</em>, 68(2), 541–549.</p></li>
+<li><p>Hirano, K., &amp; Imbens, G. W. (2004). The propensity score with continuous treatments. In A. Gelman &amp; X.-L. Meng (Eds.), <em>Applied Bayesian Modeling and Causal Inference from Incomplete-Data Perspectives</em> (pp.&nbsp;73ff.). Wiley.</p></li>
+<li><p>Kennedy, E. H., Ma, Z., McHugh, M. D., &amp; Small, D. S. (2017). Non-parametric methods for doubly robust estimation of continuous treatment effects. <em>Journal of the Royal Statistical Society: Series B</em>, 79(4), 1229–1245.</p></li>
+<li><p>Yitzhaki, S. (1996). On using linear regressions in welfare economics. <em>Journal of Business &amp; Economic Statistics</em>, 14(4), 478–486.</p></li>
 <li><p>Abadie, A., &amp; L’Hour, J. (2021). A penalized synthetic control estimator for disaggregated data. <em>Journal of the American Statistical Association</em>, 116(536), 1817–1834.</p></li>
 <li><p>Altonji, J. G., Elder, T. E., &amp; Taber, C. R. (2005). Selection on observed and unobserved variables: Assessing the effectiveness of Catholic schools. <em>Journal of Political Economy</em>, 113(1), 151–184.</p></li>
 <li><p>Angrist, J. D., &amp; Pischke, J.-S. (2015). <em>Mastering ’Metrics</em>. Princeton University Press, Chapter 2.</p></li>
