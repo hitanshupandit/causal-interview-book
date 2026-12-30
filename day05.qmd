@@ -3,7 +3,7 @@ title: "Day 5 — Observational methods and synthetic control"
 ---
 
 ::: {.callout-note appearance="minimal"}
-Drill script: [`code/day05_drill.py`](code/day05_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
+Drill scripts: [`code/day05_drill.py`](code/day05_drill.py), [`code/day05_continuous_drill.py`](code/day05_continuous_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
 :::
 
 This lesson is self-contained and written for a PhD economist: formal results, Amazon-style applications, and interview phrasing. It covers what to do when there is no experiment, no instrument, and no clean rollout: weighting and matching under selection on observables, and synthetic control for a single treated unit. Budget 5–6 hours.
@@ -177,6 +177,61 @@ In the Section 7 simulation, the treated country loads like donors 1–3; synthe
 
 **How to say it:** “With one treated country, I’d build a synthetic control from a pre-specified donor pool, show the pre-period fit, and do placebo-in-space inference, being clear that with 15 donors, p can’t go below 0.06. If fit is imperfect, I’d use augmented synthetic control.”
 
+## 4b. Continuous treatments: dose-response and what regressions average
+
+Many Amazon "treatments" are amounts, not switches: discount depth, ad spend, delivery days, a fee level, price. Three things change when the treatment is continuous: what you want to estimate, what a regression slope actually estimates, and how you adjust for confounding.
+
+### Theory
+
+**Estimands.** With potential outcomes $Y(d)$ for every dose $d$:
+
+| Estimand | Definition | Answers |
+| --- | --- | --- |
+| Dose-response curve | $\mu(d) = E[Y(d)]$ | What if everyone got dose $d$? (Set a uniform discount.) |
+| Average derivative | $E[\mu'(D)]$, or $E[\partial Y(d)/\partial d \mid_{d=D}]$ | Effect of a small increase for everyone, at their current dose |
+| Incremental (shift) effect | $E[Y(D + \delta)] - E[Y(D)]$ | What if everyone got $\delta$ more than today? (A policy that shifts doses rather than fixing them; Díaz Muñoz & van der Laan, 2012) |
+| Effect on the treated at dose $d$ | $E[Y(d) - Y(0) \mid D = d]$ | Value of the doses actually given; the DiD analogue needs extra assumptions (Callaway, Goodman-Bacon & Sant'Anna; Day 3) |
+
+The shift effect is often the most useful for decisions: it only asks about doses near those already observed, so it needs much weaker overlap than the full curve.
+
+**What a regression slope averages.** Regress Y on D. Even if D is randomized, the slope is not the average marginal effect. It is a weighted average of marginal effects along the dose distribution (Yitzhaki, 1996; Angrist & Krueger, 1999):
+
+$$
+\beta_{OLS} = \int \mu'(t)\, \omega(t)\, dt, \qquad \omega(t) = \frac{\operatorname{Cov}\big(\mathbf 1[D \ge t],\, D\big)}{\operatorname{Var}(D)} = \frac{\big(E[D \mid D \ge t] - E[D]\big)\Pr(D \ge t)}{\operatorname{Var}(D)} \ge 0
+$$
+
+The weights are non-negative and integrate to one, but they peak near the middle of the dose distribution and vanish in the tails, so the slope underweights the marginal effects at low and high doses. With controls, the same result holds with D replaced by its residual given the controls, provided $E[D \mid X]$ is linear (or the controls are saturated), the continuous-treatment version of Angrist's (1998) variance weights (Day 1, Section 4). Yitzhaki's motivating example: with income as the regressor, the top income groups dominate the slope.
+
+**Identification.** The continuous analogue of unconfoundedness is *weak unconfoundedness*, $Y(d) \perp D \mid X$ for each $d$. You need it dose by dose, not jointly. Overlap becomes much more demanding: every type of unit needs a positive density of receiving each dose you want to evaluate, $f(d \mid x) > 0$. For the full curve, that is rarely plausible at extreme doses.
+
+**Estimators.**
+
+- **Generalized propensity score (GPS; Hirano & Imbens, 2004).** Model the dose given covariates, $r(d, x) = f_{D \mid X}(d \mid x)$. Regress Y on D and $R = r(D, X)$ flexibly, then average the fitted values over the sample at each dose: $\hat\mu(d) = \frac{1}{n}\sum_i \hat E[Y \mid D = d, R = \hat r(d, X_i)]$. The GPS balances covariates *within* dose levels, as the binary propensity score does, but the estimate depends on two specifications: the dose model and the outcome-on-GPS regression.
+- **Outcome modelling (g-computation).** Fit $E[Y \mid D, X]$ flexibly and average predictions at each dose or shifted dose. Efficient if right, silently extrapolating if wrong.
+- **Doubly robust kernel estimation (Kennedy, Ma, McHugh & Small, 2017).** Build a doubly robust pseudo-outcome from both models and smooth it over the dose, the continuous analogue of AIPW (Section 3). With machine-learned nuisances this is the modern default for the curve, with cross-fitting as in Day 7.
+- **Partially linear DML (Day 7)** gives a single number, a variance-weighted average effect like the OLS slope above, not the curve.
+
+### Applied: how deep should a discount be?
+
+Discounts are targeted at price-sensitive customers, who also spend more, and the true dose-response is concave. In the drill (Section 7, Part C):
+
+| Quantity | Value | Lesson |
+| --- | --- | --- |
+| Naive slope of spend on discount depth | 1.281 | Confounded by targeting |
+| Slope controlling for price sensitivity | 0.885 (SE 0.008) | Unconfounded, but a weighted average of marginal effects |
+| Average derivative $E[\mu'(D)]$ | 1.049 | The slope is 16% lower because its weights peak mid-range, where the curve is flatter than at low doses |
+| Shift every discount up by 2 points: truth / outcome model / 2 × slope | 1.992 / 1.978 / 1.770 | Use the shift estimand, not a linear extrapolation |
+
+The dose-response curve at 5, 10, 15 and 20 points is recovered closely by the outcome model (within 0.06), which in this simulation has the right functional form by construction. The GPS estimator is off by up to 1.6 at the low end, a reminder that it rests on two models. For decisions:
+
+1. Decide the question first. "Should we move everyone to a 15% discount?" needs $\mu(15)$; "should we deepen discounts a little?" needs the shift effect, which is far easier to estimate credibly.
+2. Check dose overlap by covariate group (histograms of dose within strata) and restrict the curve to the range with support.
+3. Estimate with a doubly robust method and cross-fitting; report the curve with pointwise intervals, plus the shift effect.
+4. Never read the OLS slope as "the effect of one more point of discount": it is a particular weighted average of marginal effects that may not match any policy.
+5. Where possible, randomize doses (for example, several discount levels in an experiment), which turns the curve into a set of simple comparisons.
+
+**How to say it:** "With a continuous treatment I'd first pick the estimand: the full dose-response, the average marginal effect, or the effect of shifting everyone's dose a little, which needs the least overlap. A regression slope is a variance-weighted average of marginal effects, so I wouldn't read it as any of those. I'd estimate the curve with a doubly robust method on the range of doses with support, and report the shift effect for the decision."
+
 ## 5. End-to-end case: launching a grocery service in one country
 
 **Prompt:** “Amazon launched a same-day grocery delivery service in Spain only, 12 months ago. Did it increase total Amazon spending per active customer in Spain, and was it worth it?”
@@ -332,9 +387,39 @@ print(f"Rank {rank} of {J + 1}; permutation p = {rank / (J + 1):.3f}")
 3. Compute standardized mean differences before and after IPW weighting.
 4. Make the treated country an outlier (multiply its loading by 2) and see synthetic control’s pre-period fit fail.
 
+### Part C: continuous treatment
+
+The script `code/day05_continuous_drill.py` simulates 40,000 customers. Discount depth $D$ (log-normal, mean 9.9 points, 5th–95th percentile 4.5–18.3) is targeted on price sensitivity $X$, and spend follows $\mu(d) = 20\log(1 + d/10) + 3X + \varepsilon$.
+
+```{.python}
+ctrl = smf.ols("y ~ d + x", df).fit(cov_type="HC1")          # a weighted average of mu'(d)
+fs = smf.ols("np.log(d) ~ x", df).fit()                      # dose model for the GPS
+df["r"] = stats.norm.pdf(np.log(df.d), fs.fittedvalues, np.sqrt(fs.scale)) / df.d
+gps = smf.ols("y ~ d + I(d**2) + r + I(r**2) + d:r", df).fit()
+om = smf.ols("y ~ bs(d, df=5, lower_bound=0, upper_bound=UB) + x", df).fit()
+shift = (om.predict(df.assign(d=df.d + 2)) - om.predict(df)).mean()
+```
+
+| Quantity (seed 5) | Value |
+| --- | --- |
+| Naive slope / slope with control | 1.281 / 0.885 (SE 0.008) |
+| Average derivative / marginal effect at the mean dose / variance-weighted target | 1.049 / 1.005 / 0.893 |
+| Implied weights peak at dose | 10.2 |
+| Dose-response at d = 5, 10, 15, 20: truth | 8.11, 13.86, 18.33, 21.97 |
+| GPS estimate | 6.50, 14.74, 19.13, 22.58 |
+| Outcome-model estimate | 8.15, 13.92, 18.31, 21.95 |
+| Naive local mean of Y near each dose | 5.80, 14.38, 20.33, 25.09 |
+| Shift D → D + 2: truth / outcome model / 2 × slope | 1.992 / 1.978 / 1.770 |
+
+**Extensions**
+
+1. Randomize the dose (drop $x$ from the dose equation) and check that the plain slope still differs from the average derivative.
+2. Misspecify the outcome model (linear in $d$) and compare its dose-response with the GPS estimate.
+3. Implement the Kennedy et al. (2017) doubly robust pseudo-outcome with a kernel smoother and compare all three estimators.
+
 ## 8. Self-check quiz
 
-Ready for Day 6 if you can answer 8 of these 10 without looking back.
+Ready for Day 6 if you can answer 10 of these 12 without looking back.
 
 - ☐ State unconfoundedness and overlap, and say which one you can check in the data.
 - ☐ Why is the propensity score a “balancing score”?
@@ -346,6 +431,8 @@ Ready for Day 6 if you can answer 8 of these 10 without looking back.
 - ☐ Why does synthetic control restrict weights to be non-negative and sum to one?
 - ☐ What is the smallest permutation p-value with 9 donors?
 - ☐ Name two situations where synthetic control fails.
+- ☐ With a continuous treatment, what does an OLS slope average over, and why is it not the average marginal effect?
+- ☐ Why does the shift (incremental) effect need weaker overlap than the full dose-response curve?
 
 ::: {.callout-tip collapse="true" title="Answers to the trickier items"}
 Overlap is checkable (propensity distributions); unconfoundedness is not. Γ = 1.5: the conclusion survives if two matched units’ odds of treatment differ by up to 1.5 times because of an unobserved factor. Smallest p with 9 donors: 1/10 = 0.10. Synthetic control fails when the treated unit is outside the donors’ convex hull (no good pre-period fit) or when donors are affected by the treatment (spillovers).
@@ -427,6 +514,11 @@ The slides’ practical advice: start with a simple specification built on the v
 The Dale & Krueger idea, controlling for the **choice set**, transfers directly: to estimate the effect of choosing a product, delivery option or seller, compare customers who were **shown the same options** (same search results, same offers) but chose differently. Conditioning on the choice set removes the confounding from who gets which options; what remains is why they chose differently, which you then argue about explicitly.
 
 ## References
+- Angrist, J. D., & Krueger, A. B. (1999). Empirical strategies in labor economics. In O. Ashenfelter & D. Card (Eds.), *Handbook of Labor Economics* (Vol. 3A, Ch. 23). Elsevier.
+- Díaz Muñoz, I., & van der Laan, M. J. (2012). Population intervention causal effects based on stochastic interventions. *Biometrics*, 68(2), 541–549.
+- Hirano, K., & Imbens, G. W. (2004). The propensity score with continuous treatments. In A. Gelman & X.-L. Meng (Eds.), *Applied Bayesian Modeling and Causal Inference from Incomplete-Data Perspectives* (pp. 73ff.). Wiley.
+- Kennedy, E. H., Ma, Z., McHugh, M. D., & Small, D. S. (2017). Non-parametric methods for doubly robust estimation of continuous treatment effects. *Journal of the Royal Statistical Society: Series B*, 79(4), 1229–1245.
+- Yitzhaki, S. (1996). On using linear regressions in welfare economics. *Journal of Business & Economic Statistics*, 14(4), 478–486.
 - Abadie, A., & L'Hour, J. (2021). A penalized synthetic control estimator for disaggregated data. *Journal of the American Statistical Association*, 116(536), 1817–1834.
 - Altonji, J. G., Elder, T. E., & Taber, C. R. (2005). Selection on observed and unobserved variables: Assessing the effectiveness of Catholic schools. *Journal of Political Economy*, 113(1), 151–184.
 - Angrist, J. D., & Pischke, J.-S. (2015). *Mastering 'Metrics*. Princeton University Press, Chapter 2.

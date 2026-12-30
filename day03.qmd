@@ -156,7 +156,7 @@ $$
 Y_{it} = \beta\,(E_i \times \text{Post}_t) + \alpha_i + \tau_t + \varepsilon_{it}, \qquad \hat\beta = \frac{\operatorname{Cov}(E_i, \Delta Y_i)}{\operatorname{Var}(E_i)}
 $$
 
-The identifying assumption is that untreated changes $E[\Delta Y_i(0) \mid E_i]$ do not vary with exposure. With heterogeneous effects, comparing high- with low-exposure units needs a stronger assumption, because high-exposure units may also have different effects per unit of dose (Callaway, Goodman-Bacon & Sant'Anna; see Recent papers). Finkelstein (2007) uses the same design for Medicare's introduction. *Amazon:* a national fee change hits sellers in proportion to their pre-period share of sales in the affected category.
+The identifying assumption is that untreated changes $E[\Delta Y_i(0) \mid E_i]$ do not vary with exposure. With heterogeneous effects, comparing high- with low-exposure units needs a stronger assumption, because high-exposure units may also have different effects per unit of dose (Callaway, Goodman-Bacon & Sant'Anna; see Recent papers). Finkelstein (2007) uses the same design for Medicare's introduction. *Amazon:* a national fee change hits sellers in proportion to their pre-period share of sales in the affected category. For what a slope on a continuous dose averages over, and how to estimate a dose-response curve, see Day 5, Section 4b.
 
 **DiD or a lagged dependent variable?** Two non-nested assumptions:
 

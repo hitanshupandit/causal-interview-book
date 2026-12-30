@@ -22,7 +22,7 @@ Each chapter then has an end-to-end business case, practice questions with model
 | [2](day02.qmd) | A/B testing at scale: power, ratio metrics and the delta method, CUPED, multiple testing, peeking and sequential tests, SRM, novelty, cluster and switchback analysis |
 | [3](day03.qmd) | Difference-in-differences and event studies: 2×2 DiD, event studies, staggered adoption and TWFE problems, Callaway–Sant'Anna and imputation, sensitivity, triple differences |
 | [4](day04.qmd) | Instrumental variables and regression discontinuity: LATE, weak instruments, exclusion, price elasticity, encouragement designs, RD validity, bunching, and two paper deep dives |
-| [5](day05.qmd) | Observational methods and synthetic control: unconfoundedness, propensity scores, overlap, AIPW, sensitivity analysis, synthetic control and extensions |
+| [5](day05.qmd) | Observational methods and synthetic control: unconfoundedness, propensity scores, overlap, AIPW, sensitivity analysis, synthetic control and extensions, continuous treatments and dose-response |
 | [6](day06.qmd) | Machine learning for economists: bias–variance, cross-validation, model families, evaluation and calibration, leakage, prediction vs. causation, double selection |
 | [7](day07.qmd) | Causal machine learning: DML, meta-learners, causal forests, BLP and GATES, policy value and targeting |
 | [8](day08.qmd) | Demand, forecasting, and long-run effects: elasticities, diversion, logit and BLP, forecasting and the newsvendor, hierarchical Bayes, the surrogate index |
