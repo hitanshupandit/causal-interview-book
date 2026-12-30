@@ -27,7 +27,7 @@ Each chapter then has an end-to-end business case, practice questions with model
 | [7](day07.qmd) | Causal machine learning: DML, meta-learners, causal forests, BLP and GATES, policy value and targeting |
 | [8](day08.qmd) | Demand, forecasting, and long-run effects: elasticities, diversion, logit and BLP, forecasting and the newsvendor, hierarchical Bayes, the surrogate index |
 | [9](day09.qmd) | Coding and business cases: SQL patterns, reading regression output, a case framework, five cases, metrics and Amazon-style write-ups |
-| [10](day10.qmd) | Job talk, Leadership Principles and STAR stories, and a full mock interview with a rubric |
+| [10](day10.qmd) | Business-problem rounds (stress-testing a solved problem and attacking an open one), Leadership Principles and STAR stories, and a full mock interview with a rubric |
 
 ## Running the drills
 

@@ -1,72 +1,62 @@
 ---
-title: "Day 10 — Job talk, Leadership Principles, and a full mock interview"
+title: "Day 10 — Business-problem rounds, Leadership Principles, and a full mock interview"
 ---
 
 ::: {.callout-note appearance="minimal"}
 Drill script: [`code/day10_capstone_drill.py`](code/day10_capstone_drill.py). Every results table in this chapter is the actual output of that code (see [About this book](index.qmd#accuracy)).
 :::
 
-Day 10 puts everything together under interview conditions: a job talk that lands with economists and product leaders, behavioural answers built on Amazon's Leadership Principles, and a full mock loop scored against a rubric. Budget 6–7 hours: about 2 for the talk, 2 for the story bank, and 3 for the mock loop and debrief.
+Day 10 puts everything together under interview conditions: two business-problem rounds (stress-testing a problem Amazon has already solved, and attacking one it hasn't), behavioural answers built on Amazon's Leadership Principles, and a full mock loop scored against a rubric. Budget 6–7 hours: about 2 for the business problems, 2 for the story bank, and 3 for the mock loop and debrief.
 
 ::: {.callout-note}
-**On the interview process.** What follows describes how economist loops at Amazon are commonly structured. Formats change and differ across teams, so confirm the schedule, the talk length, and which Leadership Principles each interviewer covers with your recruiter.
+**On the interview process.** What follows describes how economist loops at Amazon are commonly structured. Formats change and differ across teams, so confirm the schedule, the format of the business-problem rounds, and which Leadership Principles each interviewer covers with your recruiter.
 :::
 
-## 1. The job talk
+## 1. The business-problem rounds
 
-Economist candidates usually present research to a mixed audience: economists who will probe identification, and scientists or product managers who care whether you can turn a question into a decision. The talk is also a work sample: it shows how you would present an analysis to leadership.
+Amazon's economist loop centres on business problems rather than a research presentation. Expect two kinds. In the first, the interviewer describes a problem the team has **already solved**: the question, the data, the method and the answer. Your job is to stress-test it: find every loophole that could make the answer wrong, say which ones matter most, and say how to fix them. In the second, the problem is **still open**: you design the analysis from scratch (Day 9's seven-step framework). Both test the same skill: seeing where an estimate can go wrong before it drives a decision.
 
-### Theory: what the talk is testing
+### Theory: a checklist for finding loopholes
 
-| What they assess | What it looks like in the talk | Day it draws on |
-| --- | --- | --- |
-| Question selection | A question with stakes, stated in one sentence a non-economist understands | 9 (case framework) |
-| Identification | The comparison that makes the estimate causal, and why it is credible | 1, 3–5 |
-| Technical depth | Estimation and inference choices you can defend under questioning | 2–8 |
-| Judgement | Which threats matter, which robustness checks change minds | 3–5 |
-| Communication | Bottom line first, one idea per slide, numbers in meaningful units | 9 (Section 5) |
-| Translation | How the method or finding would apply to an Amazon problem | All |
+Work through the analysis in the order it was built. Each layer has a short list of standard failures; most real loopholes are one of these.
 
-### Structure for a 45-minute slot
+| Layer | Loopholes to look for | How to check | Fix | Day |
+| --- | --- | --- | --- | --- |
+| Question and estimand | Answers a different question than the decision needs: ATE vs. ATT vs. LATE, short run vs. long run, revenue vs. margin, wrong unit of analysis | Ask what will be done differently depending on the answer | Restate the estimand that matches the decision | 1, 9 |
+| Data and measurement | Sample selected on the outcome or on survival; censored outcomes (stockouts, so sales ≠ demand); metrics defined among a post-treatment subgroup (average order value among buyers); logging bugs; outliers; leakage of future information | Grain and row counts, sample-ratio test, who is missing and why, metric defined per randomized unit | Per-unit metrics, censoring models, bounds, fix the pipeline | 1, 2, 6, 9 |
+| Identification | Confounding and selection on gains; reverse causality (prices respond to demand); bad controls; pre-trends or anticipation; exclusion failures; manipulation at a threshold; unit and time effects treated as a design | Ask how treatment was assigned; event-study leads, placebo outcomes and dates, density at cutoffs, balance on held-out covariates | A design: an experiment, DiD with clean controls, IV, RD, or recentring; sensitivity analysis | 1, 3, 4, 5 |
+| Interference and equilibrium | Spillovers between treated and control (shared inventory, delivery capacity, competing sellers); cannibalization of Amazon's own sales; seller and competitor responses | Map who interacts with whom; check outcomes of the control group over time | Cluster or switchback designs; measure total-market outcomes | 1, 2, 8 |
+| Estimation and inference | Negative weights in TWFE; clustering at the wrong level or too few clusters; peeking and multiple testing; weak instruments; winner's curse in the chosen result | Who is compared with whom; number of clusters; how many metrics and looks | Heterogeneity-robust estimators, randomization inference, pre-registration, shrinkage | 2, 3, 4, 5 |
+| Heterogeneity and external validity | Effect estimated on compliers, early adopters or one market, then applied to everyone; novelty effects | Compare the studied population with the one the decision affects | Estimate by segment, extrapolate explicitly, holdouts | 2, 4, 7, 8 |
+| Decision | Ignores costs, margins, guardrails or long-run effects; treats statistical significance as the decision rule | Translate the estimate into dollars against cost, with the interval | Expected value, break-even, a holdout and rollback rule | 9, 10 |
 
-| Minutes | Part | Content |
-| --- | --- | --- |
-| 0–3 | Hook and answer | The question, why it matters, and the headline result with its magnitude |
-| 3–8 | Setting and data | Institutions and data in plain words; one figure of raw data |
-| 8–18 | Design | The identifying comparison, the estimand, the assumption it needs; the "killer plot" (event study, RD plot, first stage) |
-| 18–28 | Results | Main estimate, then two or three results that rule out the leading alternative explanations |
-| 28–33 | Robustness and limits | The checks a skeptic would ask for, and what the design cannot answer |
-| 33–36 | Amazon translation | One slide: where the same question or method appears at Amazon and what you would do there |
-| 36–45 | Questions | Planned backup slides for the six questions you expect |
+**Ranking loopholes.** Interviewers want judgement, not a list of twenty. Rank each loophole by:
 
-Rules that make the structure work:
+1. **Can it flip the decision?** A bias that could change the sign or move the estimate past break-even comes first; one that only widens the interval comes last.
+2. **How likely is it here?** Use the institutional details: how treatment was actually assigned, what customers or sellers could do in response.
+3. **How cheap is the fix?** A check you can run on existing data this week beats a new experiment.
 
-- **Say the answer early.** By minute 3 the audience should know the result and its size: "Delivery speed raises spending: one day faster raises orders by about 4%."
-- **One idea per slide, titled with the claim.** "Pre-trends are flat for 12 quarters" beats "Event study".
-- **Magnitudes over stars.** Translate coefficients into units the audience feels: dollars, customers, percentage points of a familiar baseline.
-- **Pre-empt the identification question.** State the assumption and show the evidence before anyone asks.
-- **Backup slides** for each likely question: alternative estimators, clustering, heterogeneity, power, data construction.
+Then lead with the top three, each in one sentence: the loophole, the direction it biases the answer, and the fix.
 
-### Handling questions
+### Applied A: stress-testing a solved problem
 
-| Type of question | Good response |
-| --- | --- |
-| Identification challenge ("isn't this just selection on X?") | Restate it to show you understand, give the evidence that addresses it, and concede what it cannot rule out |
-| Clarification | Answer briefly, then return to your place |
-| A point you have not considered | "I haven't checked that. My guess is it would push the estimate toward X because Y; here is how I'd test it." Never bluff. |
-| Hostile or repeated challenge | Stay calm, answer once with evidence, then offer to take it offline. Disagreeing respectfully is itself a Leadership Principle. |
-| "How would this apply at Amazon?" | Map your design to a concrete Amazon decision and name the data you would need |
+**Prompt:** "Our team estimated that customers who bought a Lightning Deal on Prime Day spend 12% more over the following year than similar customers who didn't, controlling for past spending, tenure and Prime status. We concluded that Lightning Deals raise long-run spending by 12%, and we want to triple the number of deals. What do you think?"
 
-### Applied: adding the Amazon translation slide
+The top loopholes, ranked:
 
-Suppose the talk is about the effect of minimum wage changes on restaurant employment, using a staggered DiD across counties.
+1. **Selection on unobservables (could flip the decision).** Customers who buy deals are more engaged in ways past spending doesn't capture: they browse more and respond to promotions. Their spending would have grown anyway, so 12% overstates the effect. *Fix:* use variation in deal exposure that is not chosen by the customer, such as randomized deal placement or a holdout of customers who are not shown deals. At minimum, run an event study on spending before the deal purchase to look for pre-trends, and report a sensitivity analysis benchmarked against past spending (Day 5).
+2. **Wrong estimand for the decision (could flip it).** The estimate is for customers who chose to buy a deal (an ATT for self-selected buyers). Tripling deals mostly reaches marginal customers, whose response is likely smaller. *Fix:* the decision needs the effect of adding deals on everyone exposed, which an experiment that varies the number of deals shown would give directly.
+3. **Pull-forward and cannibalization (could flip it).** Deal purchases may replace full-price purchases the customer would have made anyway, and spending may simply shift into Prime Day. *Fix:* measure total spending and margin, not deal revenue; look for a dip before and after the event (Day 8).
+4. **Margin, not revenue.** Twelve percent more spending at deal prices may not mean more profit. *Fix:* contribution margin per customer, net of deal funding.
+5. **Inference details.** Over a year, outcomes are heavy-tailed: check that the result isn't driven by a few large buyers, and cluster standard errors appropriately if customers share households or regions.
 
-- **Same question at Amazon:** the effect of a fulfillment-center wage increase on turnover and productivity (Day 9, Case 3).
-- **Same design:** staggered adoption across sites, with heterogeneity-robust estimators and not-yet-treated controls (Day 3).
-- **What changes:** Amazon observes individual workers and shifts, so the analysis can separate hiring, retention, and productivity margins, and can run randomized pilots where operations allow.
-- **What I would deliver:** the cost per avoided separation, compared with recruiting and training costs.
+**The 30-second version:** "The 12% compares self-selected deal buyers with non-buyers, so it likely overstates the effect and answers a different question from 'should we triple deals'. The fixes in order: a holdout or randomized deal exposure for the causal effect on the marginal customer, total spending and margin to net out cannibalization and pull-forward, and a pre-trend check on the existing data this week."
 
-**How to say it:** "The same staggered design I used for county wage changes applies directly to site-level wage changes at Amazon. With worker-level data I could separate retention from hiring and translate the result into cost per avoided separation, which is the number the decision needs."
+### Applied B: attacking an open problem
+
+For the open problem, use Day 9's seven steps (decision, metrics, mechanism, design, assumptions, sizing, recommendation). The interviewer will probe your design the same way you probed theirs, so pre-empt it: after proposing a design, run your own analysis through the loophole checklist and name the two weakest points before they do.
+
+**How to say it:** "Let me first check that the estimate answers the decision, then go layer by layer: data, identification, spillovers, inference, and who it applies to. The three things I'd worry about most are …, in that order, because the first two could change the sign. Here is how I'd fix each, starting with what we can check on existing data."
 
 ## 2. Leadership Principles and the STAR method
 
@@ -134,15 +124,22 @@ Run this as a real loop: book the time, have a friend or colleague play intervie
 
 | Round | Format | Content | Draws on |
 | --- | --- | --- | --- |
-| 1 | Job talk | 35 minutes of talk plus 10 of questions | Section 1 |
+| 1 | Business problem A: a solved problem | The interviewer presents a finished analysis; you find and rank its loopholes and propose fixes; LPs: Dive Deep, Are Right A Lot | Section 1; Days 1–5 |
 | 2 | Causal inference | Design and identification for two business problems; LPs: Dive Deep, Are Right A Lot | Days 1, 3–5 |
 | 3 | Experimentation and ML | An A/B testing problem and a causal-ML question; LPs: Insist on the Highest Standards, Learn and Be Curious | Days 2, 6–7 |
-| 4 | Business case and coding | One open case, one SQL or Python task; LPs: Customer Obsession, Bias for Action | Days 8–9 |
+| 4 | Business problem B: an open problem, plus coding | Design an analysis from scratch with Day 9's seven steps, then one SQL or Python task; LPs: Customer Obsession, Bias for Action | Days 8–9 |
 | 5 | Behavioural (bar-raiser style) | Five or six LP questions with deep follow-ups; one short technical probe | Section 2 |
 
 ### Question set for the mock
 
 Pick two from each block; the interviewer should push with "why?" and "what if that assumption fails?".
+
+**Round 1: solved problems to stress-test**
+
+1. Lightning Deal buyers spend 12% more over the next year than similar non-buyers; the team wants to triple the number of deals. (Section 1)
+2. Sellers who adopted a new advertising tool grew sales 30% faster than non-adopters, estimated with seller and month fixed effects over a staggered rollout. The team recommends making onboarding mandatory. (Days 3, 5)
+3. Lowering the free-shipping threshold from $35 to $25 in one region raised orders 8% relative to other regions over four weeks. The team wants to roll it out nationally. (Days 3, 4)
+4. A recommendations widget raised clicks 5% in an A/B test and was launched; revenue per visitor wasn't measured. (Days 2, 9)
 
 **Round 2: causal inference**
 
@@ -158,7 +155,7 @@ Pick two from each block; the interviewer should push with "why?" and "what if t
 3. Marketing wants to send coupons to the customers most likely to churn. Respond. (Days 6–7)
 4. Explain DML to an economist and then to a product manager. (Day 7)
 
-**Round 4: case and coding**
+**Round 4: open problem and coding**
 
 1. Should Amazon lower its free-shipping threshold? (Day 9 Case 2)
 2. How many units of a new private-label product should we order, and at what price? (Day 8)
@@ -181,6 +178,7 @@ Score each round from 1 to 4 on each dimension. A "hire" signal typically needs 
 | Dimension | 1: Not yet | 2: Developing | 3: Strong | 4: Exceptional |
 | --- | --- | --- | --- | --- |
 | Problem framing | Jumps to a method | Names the method, then the question | States the decision and the estimand first | Reframes the question to a more useful one, and says why |
+| Finding loopholes | Accepts the analysis as given | Lists generic concerns without ranking them | Finds the main loopholes, ranks them by whether they could flip the decision, and gives a fix for each | Finds the subtle one (a wrong estimand, interference, a selection mechanism specific to the setting) and proposes a check that runs on existing data |
 | Identification | No clear comparison | Names a design; vague on its assumption | States the assumption precisely and how to check it | Anticipates the strongest threat and offers a second design as a cross-check |
 | Technical depth | Errors in core concepts | Correct but shallow | Correct with the right details (inference, estimator choice) | Knows the frontier and its limits (for example TWFE failures, honest inference) |
 | Business judgement | No link to the decision | Mentions the business at the end | Sizes stakes, guardrails, and trade-offs | Turns the analysis into a recommendation with expected value and a plan to verify |
@@ -191,6 +189,19 @@ Score each round from 1 to 4 on each dimension. A "hire" signal typically needs 
 ### Applied: running the debrief
 
 After the mock, for each round: (1) record the scores and one piece of evidence for each, (2) pick the two lowest-scoring dimensions overall, and (3) re-drill them with the matching practice questions from Days 1–9. Re-record two behavioural answers the next day and compare. The goal is not a perfect loop; it is no 1s and a clear, repeatable structure in every answer.
+
+Score sheet (1–4 per cell; leave a cell blank where a round doesn't test that dimension):
+
+| Dimension | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+| --- | --- | --- | --- | --- | --- |
+| Problem framing |  |  |  |  |  |
+| Finding loopholes |  |  |  |  |  |
+| Identification |  |  |  |  |  |
+| Technical depth |  |  |  |  |  |
+| Business judgement |  |  |  |  |  |
+| Communication |  |  |  |  |  |
+| Leadership Principles |  |  |  |  |  |
+| Coding |  |  |  |  |  |
 
 **How to say it** (opening any technical round): "Let me make sure I understand the decision, then I'll say what I'd estimate, how I'd identify it, the main risk, and what I'd recommend."
 
@@ -213,7 +224,7 @@ This short case is the Round 4 Python task, solved in the order you would presen
 
 | When | What |
 | --- | --- |
-| Day before | Run the talk once, timed. Read your story bank aloud. Review the one-line "How to say it" from each day. Sleep. |
+| Day before | Stress-test one solved problem from Round 1 against the clock, and work one open case. Read your story bank aloud. Review the one-line "How to say it" from each day. Sleep. |
 | Morning of | Skim the rubric. Prepare paper, a pen, water, and a working setup for coding (editor, SQL environment). |
 | Before each round | One breath: "decision, estimand, design, risk, recommendation." |
 | After each round | Two lines of notes, then let it go; each interviewer scores independently. |
@@ -223,10 +234,10 @@ This short case is the Round 4 Python task, solved in the order you would presen
 
 Answer each aloud, then open the model answer.
 
-**Q1 (medium).** "Walk me through your job-market paper in two minutes."
+**Q1 (medium).** "Customers who opened our new Subscribe & Save reminder email bought 20% more over the next quarter than customers who didn't open it. We're rolling the email out to everyone." Stress-test the claim.
 
 ::: {.callout-tip collapse="true" title="Model answer"}
-Question in one sentence, why it matters, the data, the identifying comparison and its assumption, the headline result with magnitude and interval, one robustness result that rules out the main alternative, and one sentence on where the same idea applies at Amazon. Practise with a timer; two minutes is about 300 words. Stop and let them ask; the follow-ups are where you show depth.
+Ranked by whether they could flip the decision. (1) Opening is self-selected and happens after the email is sent: engaged customers open more and buy more anyway, so comparing openers with non-openers conditions on a post-treatment choice. Fix: compare by assignment (sent vs. not sent) if the send was randomized or held out, which gives the effect of sending, the quantity the rollout decision needs; if you want the effect of opening, instrument opening with assignment (a LATE for customers who open because they were sent it). (2) Wrong outcome: count all purchases and margin, not just Subscribe & Save orders, since reminders may shift purchases rather than add them. (3) Timing: check for a dip after the quarter (pull-forward) and whether the effect decays with repeated sends. (4) Rollout to everyone reaches customers unlike the current recipients; estimate by segment. Lead with (1): it is the most likely to turn a 20% "effect" into a much smaller one.
 :::
 
 **Q2 (medium).** "Tell me about a time you disagreed with your advisor."
@@ -315,9 +326,9 @@ print(f"Annual ${annual(est_c)/1e6:,.0f}M; break-even ${cost / (customers * peri
 
 You are ready if you can do 8 of these 10 without notes.
 
-- ☐ Give your job talk's headline result, with magnitude, in one sentence.
-- ☐ Name your talk's identifying assumption and the single best piece of evidence for it.
-- ☐ List the six questions you expect after your talk and point to the backup slide for each.
+- ☐ Name the seven layers of the loophole checklist, with one typical failure in each.
+- ☐ Give the three criteria for ranking loopholes, and apply them to the Lightning Deal case.
+- ☐ Stress-test one solved problem from Round 1 in two minutes: the top three loopholes, each with the direction of bias and a fix.
 - ☐ Name all 16 Leadership Principles.
 - ☐ For each principle, name the story from your bank that covers it.
 - ☐ Tell your "time you were wrong" story in STAR form in under two minutes, ending with a number.
