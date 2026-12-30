@@ -177,7 +177,7 @@ Even ρ = 0.01 with m = 10,000 customers per region gives DEFF ≈ 101: 1,000,00
 **When to cluster: let the design decide.** Cluster units $i$ and $j$ together only if their scores $X_i\varepsilon_i$ and $X_j\varepsilon_j$ can be correlated, and under randomization that is decided by how assignment was done, not by whether outcomes are correlated (Abadie, Athey, Imbens & Wooldridge, 2023). Three consequences:
 
 - A customer-randomized test needs no clustering by region, even though outcomes are correlated within regions.
-- A **matched-pair** test needs clustering by pair (or pair fixed effects with robust errors). Within a pair assignments are negatively correlated, and unit-level robust errors without pair effects understate the variance by about half under constant effects (de Chaisemartin & Ramirez-Cuellar, 2024).
+- A **matched-pair** test needs standard errors clustered by pair. The common practice, a regression with pair fixed effects and errors clustered (or made robust) at the unit level, is biased downward: under constant effects its expected value is half the true variance, and a nominal 5% test of a zero effect can reject up to 16.5% of the time (de Chaisemartin & Ramirez-Cuellar, 2024). Keep the pair fixed effects, but cluster by pair; with small strata, cluster by stratum.
 - **Stacked** data (the same unit appearing in several stacked datasets, as in stacked DiD) must be clustered by the original unit; duplicating rows leaves the estimate unchanged but shrinks naive standard errors.
 
 Be suspicious if clustering makes standard errors much *smaller*; with few clusters, prefer randomization inference or the wild cluster bootstrap.

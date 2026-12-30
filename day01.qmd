@@ -515,9 +515,9 @@ Recent methodology work on causal foundations. For each paper: what it’s about
 - **Why it matters:** a compact map of the field that links Day 1 concepts (estimands, assignment mechanisms) to every design in later days.
 - **Note prompts:** Which designs does Imbens consider most credible and why? What open questions does he list? Which apply to platform experiments?
 
-### 2. Imbens (2024), Nobel Prize lecture
+### 2. Imbens (2022), Nobel Prize lecture: “Causality in Econometrics: Choice vs. Chance”
 
-- **Source:** [Nobel lecture PDF](https://nobelprize.org/uploads/2024/11/imbens-lecture.pdf)
+- **Source:** *Econometrica* 90(6): 2541–2566 (2022), the revised version of the lecture delivered on 8 December 2021. [Nobel lecture PDF](https://nobelprize.org/uploads/2024/11/imbens-lecture.pdf)
 - **What it is:** an essay on how two traditions, randomized-experiment analysis in statistics and econometric identification, evolved separately and then converged, including the 1980s credibility crisis in econometrics.
 - **Why it matters:** gives you the intellectual history behind the “credibility revolution”, useful for framing answers about why design beats modelling.
 - **Note prompts:** What caused the credibility crisis? How did the potential-outcomes and econometric traditions merge?
@@ -589,7 +589,7 @@ Short-regression coefficient = coefficient you wanted + (effect of the omitted v
 - Freedman, D. A. (2008). On regression adjustments to experimental data. *Advances in Applied Mathematics*, 40(2), 180–193.
 - Imai, K., Keele, L., & Tingley, D. (2010). A general approach to causal mediation analysis. *Psychological Methods*, 15(4), 309–334.
 - Imbens, G. W. (2024). Causal inference in the social sciences. *Annual Review of Statistics and Its Application*, 11, 123–152.
-- Imbens, G. W. (2024). Nobel Prize lecture in economic sciences (delivered 2021, published by the Nobel Foundation).
+- Imbens, G. W. (2022). Causality in econometrics: Choice vs. chance. *Econometrica*, 90(6), 2541–2566. (Nobel Prize lecture, delivered 8 December 2021.)
 - Johari, R., Li, H., Liskovich, I., & Weintraub, G. Y. (2022). Experimental design in two-sided platforms: An analysis of bias. *Management Science*, 68(10), 7069–7089.
 - Lee, D. S. (2009). Training, wages, and sample selection: Estimating sharp bounds on treatment effects. *Review of Economic Studies*, 76(3), 1071–1102.
 - Lin, W. (2013). Agnostic notes on regression adjustments to experimental data: Reexamining Freedman's critique. *Annals of Applied Statistics*, 7(1), 295–318.

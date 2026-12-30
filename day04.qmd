@@ -1208,9 +1208,9 @@ High-order global polynomials overfit, especially at the boundary where RD estim
 | Study | Running variable | Lesson |
 | --- | --- | --- |
 | Health insurance in Georgia (the country), 2006 | Household poverty score from 80 variables; insurance below a threshold | Administrative scores create clean RDs |
-| Dell & Querubin (2017), Vietnam bombing | An algorithm’s continuous risk score, **rounded** to an integer before decisions | Rounding of an algorithmic score creates a discontinuity |
+| Dell & Querubin (2018), Vietnam bombing | An algorithm’s continuous risk score, **rounded** to an integer before decisions | Rounding of an algorithmic score creates a discontinuity |
 | Bleemer & Mehta (2022), economics major | Intro-course GPA; below 2.8 admitted only at department discretion | Fuzzy RD: crossing changes the probability of treatment |
-| Zimmerman (2009), Florida International University | GPA cutoff for admission at the least selective state university | The effect depends on the alternative (community college), so interpret against the counterfactual |
+| Zimmerman (2014), Florida International University | GPA cutoff for admission at the least selective state university | The effect depends on the alternative (community college), so interpret against the counterfactual |
 
 **Dell & Querubin is the key Amazon analogy:** many platform decisions apply thresholds to model scores (fraud flags, eligibility, ranking cutoffs). If a continuous score is rounded or thresholded, units just on either side are comparable, provided nobody can manipulate the score and nothing else changes at the threshold. Always check balance on pre-decision characteristics, as Dell & Querubin do.
 
@@ -1242,7 +1242,7 @@ Aizer & Doyle study juvenile incarceration in Chicago, where cases within a neig
 - Frandsen, B., Lefgren, L., & Leslie, E. (2023). Judging judge fixed effects. *American Economic Review*, 113(1), 253–277.
 - Goldsmith-Pinkham, P., Sorkin, I., & Swift, H. (2020). Bartik instruments: What, when, why, and how. *American Economic Review*, 110(8), 2586–2624.
 - Hull, P. *Applied Econometrics II* slides, Chapters 6–9 (Brown University, 2026), and *A Crash Course in Design-Based Econometrics* (2025). Summarized in our own words.
-- Kolesár, M. (2013). Estimation in an instrumental variables model with treatment effect heterogeneity. Working paper.
+- Kolesár, M. (2013). Estimation in an instrumental variables model with treatment effect heterogeneity. Working paper, Princeton University.
 - Mogstad, M., Torgovitsky, A., & Walters, C. R. (2021). The causal interpretation of two-stage least squares with multiple instrumental variables. *American Economic Review*, 111(11), 3663–3698.
 
 - Abadie, A., Angrist, J. D., Frandsen, B., & Pischke, J.-S. (2026). Doing regression discontinuity designs. NBER Working Paper 36203. (Copyrighted; explained here in our own words with headline numbers only.)
