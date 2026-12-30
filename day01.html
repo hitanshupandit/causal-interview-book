@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Day 1 — Causal foundations – Causal Inference and ML for Economist Interviews</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./day02.html" rel="next">
+<link href="./index.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-457bc3246ce13ac315f8e8ebea2aa899.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-ce446f277181ddad0cf6bbbe2927540b.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+<meta name="mermaid-theme" content="neutral">
+<script src="site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day01.html">Causal inference</a></li><li class="breadcrumb-item"><a href="./day01.html"><span class="chapter-title">Day 1 — Causal foundations</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Causal Inference and ML for Economist Interviews</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/hitanshupandit/causal-interview-book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Causal inference</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day01.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Day 1 — Causal foundations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day02.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 2 — A/B testing at scale</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day03.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 3 — Difference-in-differences and event studies</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day04.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 4 — Instrumental variables and regression discontinuity</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day05.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 5 — Observational methods and synthetic control</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Machine learning and applied economics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day06.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 6 — Machine learning for economists</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day07.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 7 — Causal machine learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day08.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Interview performance</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day09.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 9 — Coding and business cases</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day10.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 10 — Job talk, Leadership Principles, and a full mock interview</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#potential-outcomes-and-estimands" id="toc-potential-outcomes-and-estimands" class="nav-link active" data-scroll-target="#potential-outcomes-and-estimands">1. Potential outcomes and estimands</a>
+  <ul class="collapse">
+  <li><a href="#theory" id="toc-theory" class="nav-link" data-scroll-target="#theory">Theory</a></li>
+  <li><a href="#applied-map-the-decision-to-the-estimand" id="toc-applied-map-the-decision-to-the-estimand" class="nav-link" data-scroll-target="#applied-map-the-decision-to-the-estimand">Applied: map the decision to the estimand</a></li>
+  </ul></li>
+  <li><a href="#selection-bias-the-full-decomposition" id="toc-selection-bias-the-full-decomposition" class="nav-link" data-scroll-target="#selection-bias-the-full-decomposition">2. Selection bias: the full decomposition</a>
+  <ul class="collapse">
+  <li><a href="#theory-1" id="toc-theory-1" class="nav-link" data-scroll-target="#theory-1">Theory</a></li>
+  <li><a href="#applied-prime-with-numbers" id="toc-applied-prime-with-numbers" class="nav-link" data-scroll-target="#applied-prime-with-numbers">Applied: Prime, with numbers</a></li>
+  </ul></li>
+  <li><a href="#randomization-identification-inference-and-precision" id="toc-randomization-identification-inference-and-precision" class="nav-link" data-scroll-target="#randomization-identification-inference-and-precision">3. Randomization: identification, inference, and precision</a>
+  <ul class="collapse">
+  <li><a href="#theory-2" id="toc-theory-2" class="nav-link" data-scroll-target="#theory-2">Theory</a></li>
+  <li><a href="#what-randomization-does-not-fix" id="toc-what-randomization-does-not-fix" class="nav-link" data-scroll-target="#what-randomization-does-not-fix">What randomization does not fix</a></li>
+  <li><a href="#applied-sizing-a-revenue-experiment" id="toc-applied-sizing-a-revenue-experiment" class="nav-link" data-scroll-target="#applied-sizing-a-revenue-experiment">Applied: sizing a revenue experiment</a></li>
+  </ul></li>
+  <li><a href="#regression-under-selection-on-observables" id="toc-regression-under-selection-on-observables" class="nav-link" data-scroll-target="#regression-under-selection-on-observables">4. Regression under selection on observables</a>
+  <ul class="collapse">
+  <li><a href="#theory-3" id="toc-theory-3" class="nav-link" data-scroll-target="#theory-3">Theory</a></li>
+  <li><a href="#applied-the-effect-of-advertising-on-sales" id="toc-applied-the-effect-of-advertising-on-sales" class="nav-link" data-scroll-target="#applied-the-effect-of-advertising-on-sales">Applied: the effect of advertising on sales</a></li>
+  <li><a href="#two-routes-to-identification-design-or-outcome-model" id="toc-two-routes-to-identification-design-or-outcome-model" class="nav-link" data-scroll-target="#two-routes-to-identification-design-or-outcome-model">Two routes to identification: design or outcome model</a></li>
+  </ul></li>
+  <li><a href="#bad-controls-and-post-treatment-conditioning" id="toc-bad-controls-and-post-treatment-conditioning" class="nav-link" data-scroll-target="#bad-controls-and-post-treatment-conditioning">5. Bad controls and post-treatment conditioning</a>
+  <ul class="collapse">
+  <li><a href="#theory-4" id="toc-theory-4" class="nav-link" data-scroll-target="#theory-4">Theory</a></li>
+  <li><a href="#applied-the-average-order-value-aov-trap" id="toc-applied-the-average-order-value-aov-trap" class="nav-link" data-scroll-target="#applied-the-average-order-value-aov-trap">Applied: the average order value (AOV) trap</a></li>
+  </ul></li>
+  <li><a href="#dags-and-the-backdoor-criterion" id="toc-dags-and-the-backdoor-criterion" class="nav-link" data-scroll-target="#dags-and-the-backdoor-criterion">6. DAGs and the backdoor criterion</a>
+  <ul class="collapse">
+  <li><a href="#theory-5" id="toc-theory-5" class="nav-link" data-scroll-target="#theory-5">Theory</a></li>
+  <li><a href="#applied-a-dag-for-estimating-price-elasticity" id="toc-applied-a-dag-for-estimating-price-elasticity" class="nav-link" data-scroll-target="#applied-a-dag-for-estimating-price-elasticity">Applied: a DAG for estimating price elasticity</a></li>
+  </ul></li>
+  <li><a href="#sutva-interference-and-marketplace-experiments" id="toc-sutva-interference-and-marketplace-experiments" class="nav-link" data-scroll-target="#sutva-interference-and-marketplace-experiments">7. SUTVA, interference, and marketplace experiments</a>
+  <ul class="collapse">
+  <li><a href="#theory-6" id="toc-theory-6" class="nav-link" data-scroll-target="#theory-6">Theory</a></li>
+  <li><a href="#design-options-and-their-trade-offs" id="toc-design-options-and-their-trade-offs" class="nav-link" data-scroll-target="#design-options-and-their-trade-offs">Design options and their trade-offs</a></li>
+  <li><a href="#applied-testing-a-faster-delivery-promise" id="toc-applied-testing-a-faster-delivery-promise" class="nav-link" data-scroll-target="#applied-testing-a-faster-delivery-promise">Applied: testing a faster delivery promise</a></li>
+  </ul></li>
+  <li><a href="#practice-questions-with-model-answers" id="toc-practice-questions-with-model-answers" class="nav-link" data-scroll-target="#practice-questions-with-model-answers">8. Practice questions with model answers</a></li>
+  <li><a href="#coding-drill-four-traps-in-one-simulation" id="toc-coding-drill-four-traps-in-one-simulation" class="nav-link" data-scroll-target="#coding-drill-four-traps-in-one-simulation">9. Coding drill: four traps in one simulation</a></li>
+  <li><a href="#self-check-quiz" id="toc-self-check-quiz" class="nav-link" data-scroll-target="#self-check-quiz">10. Self-check quiz</a></li>
+  <li><a href="#recent-papers-for-your-notes" id="toc-recent-papers-for-your-notes" class="nav-link" data-scroll-target="#recent-papers-for-your-notes">Recent papers for your notes</a>
+  <ul class="collapse">
+  <li><a href="#imbens-2024-causal-inference-in-the-social-sciences" id="toc-imbens-2024-causal-inference-in-the-social-sciences" class="nav-link" data-scroll-target="#imbens-2024-causal-inference-in-the-social-sciences">1. Imbens (2024), “Causal Inference in the Social Sciences”</a></li>
+  <li><a href="#imbens-2024-nobel-prize-lecture" id="toc-imbens-2024-nobel-prize-lecture" class="nav-link" data-scroll-target="#imbens-2024-nobel-prize-lecture">2. Imbens (2024), Nobel Prize lecture</a></li>
+  <li><a href="#cinelli-feller-imbens-kennedy-magliacane-zubizarreta-2025-challenges-in-statistics-a-dozen-challenges-in-causality-and-causal-inference" id="toc-cinelli-feller-imbens-kennedy-magliacane-zubizarreta-2025-challenges-in-statistics-a-dozen-challenges-in-causality-and-causal-inference" class="nav-link" data-scroll-target="#cinelli-feller-imbens-kennedy-magliacane-zubizarreta-2025-challenges-in-statistics-a-dozen-challenges-in-causality-and-causal-inference">3. Cinelli, Feller, Imbens, Kennedy, Magliacane &amp; Zubizarreta (2025), “Challenges in Statistics: A Dozen Challenges in Causality and Causal Inference”</a></li>
+  <li><a href="#athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" id="toc-athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" class="nav-link" data-scroll-target="#athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies">4. Athey, Chetty &amp; Imbens, “Using Experiments to Correct for Selection in Observational Studies”</a></li>
+  </ul></li>
+  <li><a href="#roth-hull-explanations-the-clearest-framing-of-day-1" id="toc-roth-hull-explanations-the-clearest-framing-of-day-1" class="nav-link" data-scroll-target="#roth-hull-explanations-the-clearest-framing-of-day-1">Roth &amp; Hull explanations: the clearest framing of Day 1</a>
+  <ul class="collapse">
+  <li><a href="#four-layers-sample-estimator-estimand-target-parameter" id="toc-four-layers-sample-estimator-estimand-target-parameter" class="nav-link" data-scroll-target="#four-layers-sample-estimator-estimand-target-parameter">1. Four layers: sample, estimator, estimand, target parameter</a></li>
+  <li><a href="#why-identification-is-hard-in-one-line" id="toc-why-identification-is-hard-in-one-line" class="nav-link" data-scroll-target="#why-identification-is-hard-in-one-line">2. Why identification is hard, in one line</a></li>
+  <li><a href="#regression-in-an-experiment-is-just-a-difference-in-means" id="toc-regression-in-an-experiment-is-just-a-difference-in-means" class="nav-link" data-scroll-target="#regression-in-an-experiment-is-just-a-difference-in-means">3. Regression in an experiment is just a difference in means</a></li>
+  <li><a href="#omitted-variable-bias-as-two-correlations" id="toc-omitted-variable-bias-as-two-correlations" class="nav-link" data-scroll-target="#omitted-variable-bias-as-two-correlations">4. Omitted variable bias as “two correlations”</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day01.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day01.html">Causal inference</a></li><li class="breadcrumb-item"><a href="./day01.html"><span class="chapter-title">Day 1 — Causal foundations</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-title">Day 1 — Causal foundations</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note no-icon">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Drill script: <a href="code/day01_drill.py"><code>code/day01_drill.py</code></a>. Every results table in this chapter is the actual output of that code (see <a href="./index.html#accuracy">About this book</a>).</p>
+</div>
+</div>
+</div>
+<p>This chapter is written for a PhD economist: each section gives the formal result, then an “Applied” part showing how the idea plays out in an Amazon-style problem and how to say it in an interview. Budget 5–6 hours, and answer the practice questions aloud before opening the model answers.</p>
+<section id="potential-outcomes-and-estimands" class="level2">
+<h2 class="anchored" data-anchor-id="potential-outcomes-and-estimands">1. Potential outcomes and estimands</h2>
+<p>Every causal answer starts by naming the estimand that matches the business decision; the wrong estimand gives a precise answer to the wrong question.</p>
+<section id="theory" class="level3">
+<h3 class="anchored" data-anchor-id="theory">Theory</h3>
+<p>Under the Rubin causal model, unit <em>i</em> has potential outcomes Yᵢ(1) and Yᵢ(0), treatment Dᵢ ∈ {0,1}, and observed outcome Yᵢ = DᵢYᵢ(1) + (1 − Dᵢ)Yᵢ(0). The individual effect τᵢ = Yᵢ(1) − Yᵢ(0) is never observed. Identification therefore rests entirely on the <strong>assignment mechanism</strong>, P(D | X, Y(0), Y(1)).</p>
+<p>The standard estimands are linked by an identity worth stating in an interview, where π = P(D = 1):</p>
+<p><span class="math display">\[
+\text{ATE} = \pi \cdot \text{ATT} + (1 - \pi) \cdot \text{ATU}
+\]</span></p>
+<p>ATT and ATU differ whenever people <strong>select on gains</strong> (the Roy model): those who expect larger τᵢ choose treatment, so ATT &gt; ATE &gt; ATU. Two further distinctions separate a PhD answer from a textbook one:</p>
+<ul>
+<li><strong>Finite-population vs.&nbsp;super-population estimands.</strong> In an experiment on all of a site’s traffic, the target is often the sample ATE, and design-based (Neyman) variance is the right uncertainty measure. When the goal is to forecast effects on future customers, the target is the super-population ATE.</li>
+<li><strong>Marginal vs.&nbsp;average effects.</strong> Policy changes usually move the margin. Expanding Prime marketing converts people near indifference, whose effect is the marginal treatment effect (MTE) at that margin, or a LATE for the compliers of the specific intervention. Neither the ATT nor the ATE answers this.</li>
+</ul>
+</section>
+<section id="applied-map-the-decision-to-the-estimand" class="level3">
+<h3 class="anchored" data-anchor-id="applied-map-the-decision-to-the-estimand">Applied: map the decision to the estimand</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Business decision</th>
+<th>Estimand</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Launch a feature to every customer</td>
+<td>ATE (global effect if interference exists, Section 7)</td>
+<td>Everyone becomes treated</td>
+</tr>
+<tr class="even">
+<td>Keep or kill a program for its current users</td>
+<td>ATT</td>
+<td>Only current users are affected</td>
+</tr>
+<tr class="odd">
+<td>Spend more to convert non-members to Prime</td>
+<td>LATE or MTE for marginal joiners</td>
+<td>Only people induced by the push change status</td>
+</tr>
+<tr class="even">
+<td>Target a coupon to a segment</td>
+<td>CATE, τ(x) = E[τᵢ | X = x]</td>
+<td>The decision varies by x</td>
+</tr>
+<tr class="odd">
+<td>Assess downside risk to low spenders</td>
+<td>Quantile treatment effects</td>
+<td>The mean can hide harm in the tail</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Unit of analysis.</strong> Define the estimand at the unit that matches the decision. If customers are randomized but the metric is a ratio over sessions (for example clicks per session), the estimand is a ratio of means, and its variance needs the delta method or clustering at the customer level, not a naive session-level t-test.</p>
+<p><strong>How to say it:</strong> “Before choosing a method, I’d pin down the decision. If leadership is deciding whether to push more sign-ups, the relevant quantity is the effect on marginal joiners, which is likely smaller than the effect for current members, because current members selected in on expected gains.”</p>
+</section>
+</section>
+<section id="selection-bias-the-full-decomposition" class="level2">
+<h2 class="anchored" data-anchor-id="selection-bias-the-full-decomposition">2. Selection bias: the full decomposition</h2>
+<p>A naive treated-vs-untreated comparison mixes the causal effect with two biases: baseline differences and differences in gains. Naming both is what interviewers listen for.</p>
+<section id="theory-1" class="level3">
+<h3 class="anchored" data-anchor-id="theory-1">Theory</h3>
+<p>The familiar version decomposes the naive difference into the ATT plus baseline bias:</p>
+<p><span class="math display">\[
+E[Y|D{=}1] - E[Y|D{=}0] = \text{ATT} + \underbrace{E[Y(0)|D{=}1] - E[Y(0)|D{=}0]}_{\text{baseline bias}}
+\]</span></p>
+<p>Relative to the <strong>ATE</strong>, a third term appears whenever effects are heterogeneous and correlated with take-up:</p>
+<p><span class="math display">\[
+E[Y|D{=}1] - E[Y|D{=}0] = \text{ATE} + \underbrace{E[Y(0)|D{=}1] - E[Y(0)|D{=}0]}_{\text{baseline bias}} + \underbrace{(1-\pi)(\text{ATT} - \text{ATU})}_{\text{heterogeneous-effect bias}}
+\]</span></p>
+<p>The first bias comes from <em>who</em> selects in (levels); the second from selection on <em>gains</em> (slopes). Randomization removes both. Conditioning on X removes both only under conditional ignorability, (Y(0), Y(1)) ⊥ D | X, plus overlap, 0 &lt; P(D = 1 | X) &lt; 1. Overlap failure is not a detail: where some segments almost never take treatment, the data contain no counterfactual for them and any estimate there is pure extrapolation from the model.</p>
+<p>When ignorability is not credible, two honest fallbacks exist:</p>
+<ul>
+<li><strong>Partial identification.</strong> With a bounded outcome, worst-case (Manski) bounds on the ATE need no assumption about selection; adding monotone treatment response or monotone selection tightens them.</li>
+<li><strong>Sensitivity analysis.</strong> Report how strong an unobserved confounder would need to be, relative to observed ones, to overturn the conclusion (Oster’s δ, or the Cinelli–Hazlett robustness value; Section 4).</li>
+</ul>
+</section>
+<section id="applied-prime-with-numbers" class="level3">
+<h3 class="anchored" data-anchor-id="applied-prime-with-numbers">Applied: Prime, with numbers</h3>
+<p>Assume 40% of customers are members (π = 0.4), with these annual spending figures:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Group</th>
+<th>Spending with Prime, Y(1)</th>
+<th>Spending without Prime, Y(0)</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Members (D = 1)</td>
+<td>$1,400 (observed)</td>
+<td>$1,100 (counterfactual)</td>
+<td>ATT = $300</td>
+</tr>
+<tr class="even">
+<td>Non-members (D = 0)</td>
+<td>$750 (counterfactual)</td>
+<td>$600 (observed)</td>
+<td>ATU = $150</td>
+</tr>
+</tbody>
+</table>
+<p>Then ATE = 0.4 × 300 + 0.6 × 150 = $210, and the naive $800 gap breaks down as:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Calculation</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ATE</td>
+<td>0.4 × 300 + 0.6 × 150</td>
+<td>$210</td>
+</tr>
+<tr class="even">
+<td>Baseline bias</td>
+<td>$1,100 − $600</td>
+<td>$500</td>
+</tr>
+<tr class="odd">
+<td>Heterogeneous-effect bias</td>
+<td>0.6 × ($300 − $150)</td>
+<td>$90</td>
+</tr>
+<tr class="even">
+<td>Naive difference</td>
+<td>sum</td>
+<td>$800</td>
+</tr>
+</tbody>
+</table>
+<p>The business reading: the naive number overstates the ATE almost fourfold. Worse, a campaign to convert non-members should be valued with something near the ATU ($150) or lower for the most reluctant marginal joiners, not the $800 headline.</p>
+<p><strong>Credible designs for this question at Amazon:</strong> randomized free-trial offers used as an instrument for membership (identifies a LATE for trial-induced joiners); event-study DiD around sign-up dates against not-yet-joiners matched on purchase history (identifies an ATT under parallel trends); long panels of pre-join behaviour to support ignorability, with a sensitivity analysis.</p>
+<p><strong>How to say it:</strong> “The gap has two biases. Heavy shoppers join, which inflates the level, and people who gain most join, which inflates it again relative to the average effect. For a conversion campaign, even the ATT is too high; I’d want the effect for the compliers of that campaign.”</p>
+</section>
+</section>
+<section id="randomization-identification-inference-and-precision" class="level2">
+<h2 class="anchored" data-anchor-id="randomization-identification-inference-and-precision">3. Randomization: identification, inference, and precision</h2>
+<p>Randomization identifies the ATE by design; the interesting PhD-level questions are about inference, covariate adjustment, and what still goes wrong in practice.</p>
+<section id="theory-2" class="level3">
+<h3 class="anchored" data-anchor-id="theory-2">Theory</h3>
+<p>With (Y(0), Y(1)) ⊥ D, both bias terms in Section 2 vanish and the difference in means is unbiased for the ATE (and ATT = ATE). Three inference frameworks are worth distinguishing:</p>
+<ul>
+<li><strong>Neyman (design-based).</strong> Randomness comes from assignment only. The variance of the difference in means is S₁²/n₁ + S₀²/n₀ − Sτ²/n.&nbsp;The last term is unidentified, so the usual estimate is conservative. Heteroskedasticity-robust (HC) OLS standard errors on Y = α + τD reproduce it.</li>
+<li><strong>Fisher (randomization inference).</strong> Tests the sharp null τᵢ = 0 for all <em>i</em> by re-randomizing assignment. It is exact in finite samples, which matters for few clusters or switchbacks (Section 7).</li>
+<li><strong>Super-population.</strong> Standard sampling-based inference when the target is future customers.</li>
+</ul>
+<p><strong>Regression adjustment.</strong> Adding pre-treatment covariates does not change the estimand but can reduce variance. Freedman (2008) showed that additive OLS adjustment can be biased in finite samples and can even hurt precision under heterogeneous effects. Lin (2013) showed that the <strong>fully interacted</strong> estimator, Y on D, centred X, and D × (X − X̄), with robust standard errors, is consistent and asymptotically no less precise than the unadjusted estimator.</p>
+<p><strong>CUPED</strong> is regression adjustment on a pre-period covariate. With Ỹ = Y − θ(X − X̄) and θ = Cov(Y, X)/Var(X), the variance falls by the factor (1 − ρ²), where ρ is the correlation between Y and X.</p>
+<p><strong>Power.</strong> For a two-sided 5% test with 80% power, the sample per arm is:</p>
+<p><span class="math display">\[
+n \approx \frac{2(z_{0.975} + z_{0.8})^2 \sigma^2}{\delta^2} \approx \frac{16\,\sigma^2}{\delta^2}
+\]</span></p>
+</section>
+<section id="what-randomization-does-not-fix" class="level3">
+<h3 class="anchored" data-anchor-id="what-randomization-does-not-fix">What randomization does not fix</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Problem</th>
+<th>Consequence</th>
+<th>Standard remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Non-compliance</td>
+<td>Difference in means is the intent-to-treat (ITT) effect</td>
+<td>Report ITT; Wald/IV estimate gives LATE for compliers (Day 4)</td>
+</tr>
+<tr class="even">
+<td>Differential attrition</td>
+<td>Groups no longer comparable on observed outcomes</td>
+<td>Lee (2009) trimming bounds; model attrition</td>
+</tr>
+<tr class="odd">
+<td>Interference</td>
+<td>Estimate is not the launch (global) effect</td>
+<td>Cluster or switchback designs (Section 7)</td>
+</tr>
+<tr class="even">
+<td>Sample ratio mismatch</td>
+<td>Signals broken assignment or logging</td>
+<td>Chi-square test on arm counts; stop and debug</td>
+</tr>
+<tr class="odd">
+<td>Short horizon</td>
+<td>Novelty or learning effects distort the long-run effect</td>
+<td>Holdouts, surrogate indices (Day 8)</td>
+</tr>
+<tr class="even">
+<td>Metric conditioned on a post-treatment event</td>
+<td>Selection bias inside the experiment</td>
+<td>Use per-randomized-unit metrics (Section 5)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="applied-sizing-a-revenue-experiment" class="level3">
+<h3 class="anchored" data-anchor-id="applied-sizing-a-revenue-experiment">Applied: sizing a revenue experiment</h3>
+<p>Weekly revenue per customer has mean $100 and standard deviation $200. To detect a 1% lift (δ = $1): n ≈ 16 × 200² / 1² = <strong>640,000 customers per arm</strong>.</p>
+<p>If last month’s revenue has ρ = 0.7 with this week’s, CUPED multiplies variance by 1 − 0.49 = 0.51, cutting the requirement to about <strong>326,000 per arm</strong>, roughly halving the test’s duration. Revenue is heavy-tailed, so also decide in advance whether to winsorize; winsorizing changes the estimand to the effect on a capped metric, which should be stated.</p>
+<p><strong>How to say it:</strong> “Randomization gets me identification for free, so my effort goes into power and validity: a pre-registered primary metric, CUPED or Lin-style adjustment for precision, an SRM check, and a plan for interference and novelty.”</p>
+</section>
+</section>
+<section id="regression-under-selection-on-observables" class="level2">
+<h2 class="anchored" data-anchor-id="regression-under-selection-on-observables">4. Regression under selection on observables</h2>
+<p>OLS with controls is causal only under conditional ignorability, and even then it estimates a specific weighted average of effects that need not equal the ATE. Knowing both facts, and how to probe unobserved confounding, is core PhD material.</p>
+<section id="theory-3" class="level3">
+<h3 class="anchored" data-anchor-id="theory-3">Theory</h3>
+<p><strong>OLS and the CEF.</strong> OLS gives the best linear approximation to E[Y | D, X]. By Frisch–Waugh–Lovell, the coefficient on D comes from regressing Y on the residual of D after partialling out X: identifying variation is the part of treatment <em>not</em> explained by controls.</p>
+<p><strong>Omitted variable bias.</strong> If the long model is Y = α + τD + γU + ε and U is omitted:</p>
+<p><span class="math display">\[
+\beta_{\text{short}} = \tau + \gamma \cdot \delta, \qquad \delta = \frac{\operatorname{Cov}(D, U)}{\operatorname{Var}(D)}
+\]</span></p>
+<p>With other controls X included, the same formula holds with D and U residualized on X: what matters is the confounder’s association with treatment <em>conditional on what you already control for</em>.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th></th>
+<th>δ &gt; 0 (U and D move together)</th>
+<th>δ &lt; 0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>γ &gt; 0 (U raises Y)</td>
+<td>Overstates</td>
+<td>Understates</td>
+</tr>
+<tr class="even">
+<td>γ &lt; 0 (U lowers Y)</td>
+<td>Understates</td>
+<td>Overstates</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What OLS estimates when effects vary.</strong> Under ignorability with saturated controls, Angrist (1998) shows the coefficient on D is a weighted average of covariate-cell effects, with weights proportional to P(X = x) · p(x)(1 − p(x)), where p(x) is the propensity score. Cells with propensity near 0.5 get the most weight, so OLS is generally <strong>neither the ATE nor the ATT</strong>. Słoczyński (2022) adds that the weight on the ATT falls as the treated share rises, which is counterintuitive. Remedies: estimate cell effects and reweight explicitly, use the Lin interacted regression, or use doubly robust (AIPW) estimators that are consistent if either the outcome model or the propensity model is right.</p>
+<p><strong>Sensitivity to unobserved confounding.</strong></p>
+<ul>
+<li><strong>Oster (2019):</strong> uses coefficient and R² movements when controls are added to ask how large selection on unobservables, relative to observables (δ), would make τ = 0.</li>
+<li><strong>Cinelli &amp; Hazlett (2020):</strong> the <em>robustness value</em> is the share of residual variance of both D and Y an omitted confounder would need to explain to eliminate the estimate. It can be benchmarked against the strongest observed covariate.</li>
+</ul>
+</section>
+<section id="applied-the-effect-of-advertising-on-sales" class="level3">
+<h3 class="anchored" data-anchor-id="applied-the-effect-of-advertising-on-sales">Applied: the effect of advertising on sales</h3>
+<p>You regress weekly product sales on sponsored-ad spend. The omitted variable is product quality: it raises sales (γ &gt; 0) and brands advertise their best products (δ &gt; 0), so the coefficient overstates the ad effect.</p>
+<p>A stronger design:</p>
+<ol type="1">
+<li><strong>Product fixed effects</strong> remove time-invariant quality; identification now comes from within-product changes in ad spend.</li>
+<li><strong>Week × category fixed effects</strong> absorb seasonality and category demand shocks (Prime Day, holidays).</li>
+<li>The remaining threat is time-varying: brands raise spend when they expect demand to rise (a product launch, a competitor stocking out). Sign that bias (still positive) and test pre-trends in an event-study around spend increases.</li>
+<li>Report a robustness value benchmarked against the strongest observed control (say, lagged sales): “a confounder would need to be 2.3 times as predictive as lagged sales to explain away the effect.”</li>
+<li>The gold standard is to randomize ad exposure (ghost ads or geo experiments), and use the observational model only where experiments are infeasible.</li>
+</ol>
+<p><strong>How to say it:</strong> “With rich controls I’d still worry about two things: what my OLS coefficient averages over, since it overweights cells with propensity near one half, and how strong an unobserved confounder would need to be. I’d use AIPW for the first and a Cinelli–Hazlett benchmark for the second.”</p>
+</section>
+<section id="two-routes-to-identification-design-or-outcome-model" class="level3">
+<h3 class="anchored" data-anchor-id="two-routes-to-identification-design-or-outcome-model">Two routes to identification: design or outcome model</h3>
+<p>Every regression estimate of a causal effect rests on one of two kinds of assumption, and knowing which one you are making tells you which controls you need, whether functional form matters, and whether the estimate can have the wrong sign.</p>
+<p>Write <span class="math inline">\(Y_i = \beta_i X_i + \varepsilon_i\)</span>, regress <span class="math inline">\(Y\)</span> on <span class="math inline">\(X\)</span> and controls <span class="math inline">\(W\)</span>, and let <span class="math inline">\(\tilde X = X - E[X \mid W]\)</span> be the residualized treatment. There are two ways for the coefficient to identify a weighted average of the <span class="math inline">\(\beta_i\)</span>:</p>
+<ul>
+<li><strong>Outcome model (model-based).</strong> <span class="math inline">\(E[\varepsilon \mid X, W] = W'\gamma\)</span>: the controls capture how untreated outcomes differ across units. Parallel trends in a TWFE regression is this kind of assumption (Day 3).</li>
+<li><strong>Design (design-based).</strong> <span class="math inline">\(E[X \mid \varepsilon, \beta, W] = W'\lambda\)</span>: given the controls, treatment is as good as randomly assigned, whatever the outcomes. A stratified experiment, or an algorithm with logged assignment probabilities, is this kind of assumption.</li>
+</ul>
+<p>In both cases the coefficient equals <span class="math inline">\(E[\psi_i \beta_i]/E[\psi_i]\)</span> with <em>ex-post</em> weights <span class="math inline">\(\psi_i = \tilde X_i X_i\)</span>, and some of these are always negative. The difference is what happens before treatment is drawn. Under a design, average the weights over possible assignments: the <em>ex-ante</em> weights are</p>
+<p><span class="math display">\[
+\phi_i = E[\psi_i \mid W, \beta_i] = \operatorname{Var}(X \mid W, \beta_i) \ge 0,
+\]</span></p>
+<p>so the coefficient is a convex average of effects and cannot have the wrong sign. Angrist’s (1998) variance weights (above) are the binary-treatment case. Under an outcome model there is no such averaging: the ex-post weights are the weights, which is why staggered TWFE can flip signs (Day 3, Section 3) while a design-based regression cannot (Borusyak &amp; Hull, 2024).</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Design-based</th>
+<th>Model-based</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What you assume</td>
+<td>How treatment was assigned</td>
+<td>How untreated outcomes evolve</td>
+</tr>
+<tr class="even">
+<td>What controls do</td>
+<td>Pick out comparable units (strata, propensity)</td>
+<td>Remove outcome differences (unit and time effects)</td>
+</tr>
+<tr class="odd">
+<td>Functional form of the outcome (logs vs.&nbsp;levels)</td>
+<td>Doesn’t matter for validity</td>
+<td>Part of the assumption (Roth &amp; Sant’Anna, 2023)</td>
+</tr>
+<tr class="even">
+<td>Can weights be negative?</td>
+<td>No, ex ante</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td>How to argue it</td>
+<td>Institutional knowledge of assignment, then balance tests on held-out covariates</td>
+<td>Pre-trends, placebos, sensitivity analysis</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Applied.</strong> A ranking algorithm that randomizes among near-tied items and logs its probabilities is a design: control for (or weight by) the logged propensity and the estimate is a convex average of effects. A rollout whose order managers chose is an outcome model: you must defend parallel trends, its scale, and use estimators that avoid forbidden comparisons.</p>
+<p><strong>How to say it:</strong> “I’d first say whether identification comes from the design, knowing how treatment was assigned, or from a model of untreated outcomes like parallel trends. With a design the controls are the assignment strata and the regression weights are convex; with a model I have to defend the functional form and watch for negative weights.”</p>
+<p><em>This framing follows Peter Hull’s graduate slides and his crash course in design-based econometrics, summarized in our own words.</em></p>
+</section>
+</section>
+<section id="bad-controls-and-post-treatment-conditioning" class="level2">
+<h2 class="anchored" data-anchor-id="bad-controls-and-post-treatment-conditioning">5. Bad controls and post-treatment conditioning</h2>
+<p>Conditioning on anything affected by treatment, whether as a regressor or as a sample filter, breaks the comparability that randomization or ignorability provided. In e-commerce this hides inside everyday metrics.</p>
+<section id="theory-4" class="level3">
+<h3 class="anchored" data-anchor-id="theory-4">Theory</h3>
+<p>Let M be a binary post-treatment variable with potential values M(1), M(0). Comparing outcomes among units with M = 1 gives (Angrist &amp; Pischke):</p>
+<p><span class="math display">\[
+E[Y|D{=}1,M{=}1] - E[Y|D{=}0,M{=}1] = \underbrace{E[Y(1)-Y(0)\,|\,M(1){=}1]}_{\text{effect for one stratum}} + \underbrace{E[Y(0)|M(1){=}1] - E[Y(0)|M(0){=}1]}_{\text{selection bias}}
+\]</span></p>
+<p>Even with D randomized, the second term is non-zero whenever treatment changes <em>who</em> has M = 1. The clean way to think about it is <strong>principal stratification</strong>: units are always-M, never-M, or compliers (M = 1 only if treated). Treated units with M = 1 mix always-M and compliers; control units with M = 1 are always-M only (under monotonicity). They are different populations.</p>
+<p><strong>Two separate questions people confuse:</strong></p>
+<ul>
+<li><strong>Total effect</strong> of D on Y: don’t control for M.</li>
+<li><strong>Direct effect</strong> not running through M: requires mediation analysis, which needs <em>sequential ignorability</em> (M as good as random given D and X). That is a strong assumption, rarely credible without a second source of variation. Imai, Keele &amp; Tingley (2010) give sensitivity analysis for it.</li>
+</ul>
+<p><strong>Lee (2009) bounds</strong> handle the case where you want the effect on an outcome only observed when M = 1. Under monotonicity, trim the treated M = 1 distribution by the share (p₁ − p₀)/p₁ from the top and from the bottom; the two trimmed means give bounds on the effect for the always-M stratum.</p>
+</section>
+<section id="applied-the-average-order-value-aov-trap" class="level3">
+<h3 class="anchored" data-anchor-id="applied-the-average-order-value-aov-trap">Applied: the average order value (AOV) trap</h3>
+<p>A checkout redesign is randomized across visitors. Analysts report conversion and <strong>AOV among buyers</strong>. AOV conditions on purchase, a post-treatment outcome.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Control</th>
+<th>Treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Always-buyers (10% of visitors), spend per order</td>
+<td>$80</td>
+<td>$80 (no effect)</td>
+</tr>
+<tr class="even">
+<td>New buyers induced by treatment (2% of visitors), spend per order</td>
+<td>do not buy</td>
+<td>$40</td>
+</tr>
+<tr class="odd">
+<td>Conversion</td>
+<td>10%</td>
+<td>12%</td>
+</tr>
+<tr class="even">
+<td>AOV among buyers</td>
+<td>$80</td>
+<td>(0.10 × 80 + 0.02 × 40) / 0.12 = $73.3</td>
+</tr>
+<tr class="odd">
+<td>Revenue per visitor</td>
+<td>$8.00</td>
+<td>$8.80</td>
+</tr>
+</tbody>
+</table>
+<p>AOV falls $6.70 although no customer spent less; the redesign actually raised revenue per visitor 10%. The drop is pure composition: the marginal buyers have smaller baskets.</p>
+<p><strong>Correct practice:</strong> make the primary metric a per-randomized-unit outcome (revenue per visitor, with zeros). Treat AOV as diagnostic, report it with Lee bounds for always-buyers, or decompose revenue per visitor into conversion and basket effects with that composition caveat stated.</p>
+<p><strong>Other places this appears:</strong> controlling for post-change sessions when studying delivery speed; analyzing only returning customers after a change that affects retention; measuring seller outcomes only for sellers still active after a fee change (survivorship); controlling for hours worked when studying a wage increase.</p>
+<p><strong>How to say it:</strong> “AOV is conditioned on purchase, so if treatment changes who buys, the AOV difference mixes a basket effect with a composition effect. I’d make revenue per visitor primary and, if the basket effect matters, bound it with Lee bounds for the always-buyers.”</p>
+</section>
+</section>
+<section id="dags-and-the-backdoor-criterion" class="level2">
+<h2 class="anchored" data-anchor-id="dags-and-the-backdoor-criterion">6. DAGs and the backdoor criterion</h2>
+<p>A DAG makes the identifying assumptions explicit and tells you exactly which variables to adjust for; it complements, rather than replaces, the potential-outcomes framing economists are trained in.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div>
+<p></p><figure class="figure"><p></p>
+<div>
+<pre class="mermaid mermaid-js">flowchart LR
+  subgraph C["Collider: never adjust"]
+    direction LR
+    D3["D: Prime"] --&gt; C3["C: wrote a review"]
+    Y3["Y: satisfaction"] --&gt; C3
+  end
+  subgraph B["Mediator: do not adjust"]
+    direction LR
+    D2["D: Prime"] --&gt; M2["M: product-page clicks"]
+    M2 --&gt; Y2["Y: spending"]
+    D2 --&gt; Y2
+  end
+  subgraph A["Confounder: adjust"]
+    direction LR
+    X1["X: past spending"] --&gt; D1["D: Prime"]
+    X1 --&gt; Y1["Y: spending"]
+    D1 --&gt; Y1
+  end
+</pre>
+</div>
+<p></p><figcaption> Control for confounders, not mediators or colliders. D = treatment, Y = outcome; arrows run from cause to effect.</figcaption> </figure><p></p>
+</div>
+</div>
+</div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Structure</th>
+<th>Example</th>
+<th>Adjust for it?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Confounder X → D, X → Y</td>
+<td>Past spending drives both Prime and spending</td>
+<td>Yes</td>
+<td>Blocks the backdoor path</td>
+</tr>
+<tr class="even">
+<td>Mediator D → M → Y</td>
+<td>Product-page clicks</td>
+<td>No</td>
+<td>It carries part of the effect you want</td>
+</tr>
+<tr class="odd">
+<td>Collider D → C ← Y</td>
+<td>Wrote a product review</td>
+<td>Never</td>
+<td>Conditioning opens a false path between D and Y</td>
+</tr>
+</tbody>
+</table>
+<section id="theory-5" class="level3">
+<h3 class="anchored" data-anchor-id="theory-5">Theory</h3>
+<p><strong>Paths and blocking.</strong> A path between D and Y is <em>blocked</em> by a conditioning set Z if it contains a chain (→ W →) or fork (← W →) with W in Z, or a collider (→ W ←) with neither W nor any descendant of W in Z. If every path is blocked, D and Y are d-separated given Z.</p>
+<p><strong>Backdoor criterion (Pearl).</strong> A set Z identifies the effect of D on Y if (1) no element of Z is a descendant of D, and (2) Z blocks every path from D to Y that starts with an arrow <em>into</em> D. Then the adjustment formula holds:</p>
+<p><span class="math display">\[
+P(Y \mid do(D{=}d)) = \sum_{z} P(Y \mid D{=}d, Z{=}z)\, P(Z{=}z)
+\]</span></p>
+<p>This is the graphical counterpart of conditional ignorability, Y(d) ⊥ D | Z. Condition (1) rules out mediators and other bad controls (Section 5); condition (2) is the confounder story (Section 4).</p>
+<p><strong>Three refinements worth knowing:</strong></p>
+<ul>
+<li><strong>M-bias.</strong> A <em>pre-treatment</em> variable can be a collider (D ← U₁ → C ← U₂ → Y). Controlling for C then opens a path, so “control for every pre-treatment variable” is not a theorem. In practice the bias is usually small, but it shows why you justify controls rather than add them by reflex.</li>
+<li><strong>Front-door criterion.</strong> If D affects Y only through a mediator M that is unconfounded given D, the effect is identified even with unobserved D–Y confounding. Rare in practice but a classic exam question.</li>
+<li><strong>Selection nodes.</strong> Filtering the data on a variable caused by D or Y (survey responders, active sellers, in-stock days) is conditioning on a collider, even if no regression ever includes it.</li>
+</ul>
+</section>
+<section id="applied-a-dag-for-estimating-price-elasticity" class="level3">
+<h3 class="anchored" data-anchor-id="applied-a-dag-for-estimating-price-elasticity">Applied: a DAG for estimating price elasticity</h3>
+<p>You want the effect of a product’s price on its daily units sold, from observational data.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Variable</th>
+<th>Role in the DAG</th>
+<th>Adjust?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Demand shocks (trends, competitor news)</td>
+<td>Confounder: raise both price (dynamic pricing) and sales; often unobserved</td>
+<td>Yes, if observable; otherwise it is the reason OLS is biased</td>
+</tr>
+<tr class="even">
+<td>Seasonality, holidays, Prime Day</td>
+<td>Confounder</td>
+<td>Yes (date and category fixed effects)</td>
+</tr>
+<tr class="odd">
+<td>Supplier cost changes</td>
+<td>Affect price, plausibly not demand directly</td>
+<td>No; a candidate instrument (Day 4)</td>
+</tr>
+<tr class="even">
+<td>Competitor price</td>
+<td>Confounder if it responds to the same shocks</td>
+<td>Yes, with care: it may also respond to your price</td>
+</tr>
+<tr class="odd">
+<td>Page views after the price change</td>
+<td>Mediator</td>
+<td>No, for the total effect</td>
+</tr>
+<tr class="even">
+<td>In-stock status</td>
+<td>Collider: depends on past sales and on replenishment</td>
+<td>Don’t filter on it without modelling it</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The in-stock trap:</strong> analysts often drop stocked-out days. But high-demand days are the ones that stock out, so the remaining days are selected toward low demand, and sales are censored at inventory. Treat stockouts as censoring (censored-demand models) rather than silently dropping them.</p>
+<p><strong>How to say it:</strong> “Let me draw the DAG. Dynamic pricing means demand shocks hit both price and sales, which biases OLS toward zero or even the wrong sign. I’d control for seasonality, use cost shocks as an instrument, avoid conditioning on post-price page views, and handle stockouts as censoring rather than dropping those days.”</p>
+</section>
+</section>
+<section id="sutva-interference-and-marketplace-experiments" class="level2">
+<h2 class="anchored" data-anchor-id="sutva-interference-and-marketplace-experiments">7. SUTVA, interference, and marketplace experiments</h2>
+<p>In a marketplace, one unit’s treatment changes others’ outcomes, so the in-experiment treated-minus-control contrast is not the effect of launching. Recognizing this and designing around it is the clearest marker of an experienced Amazon economist.</p>
+<section id="theory-6" class="level3">
+<h3 class="anchored" data-anchor-id="theory-6">Theory</h3>
+<p>SUTVA has two parts: <strong>no interference</strong> (Yᵢ depends only on Dᵢ) and <strong>no hidden versions of treatment</strong>. Without the first, potential outcomes are indexed by the whole assignment vector, Yᵢ(<strong>d</strong>), and there are 2ⁿ of them. Progress requires restrictions:</p>
+<ul>
+<li><strong>Partial interference:</strong> units interact only within known clusters (markets, categories, warehouses).</li>
+<li><strong>Exposure mappings</strong> (Aronow &amp; Samii, 2017): Yᵢ depends on Dᵢ and a low-dimensional summary of others’ treatment, such as the share of treated sellers in <em>i</em>’s category.</li>
+</ul>
+<p>Under such restrictions, three estimands separate:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Estimand</th>
+<th>Definition</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Direct effect</td>
+<td>Yᵢ(1, s) − Yᵢ(0, s) at fixed treated share s</td>
+<td>Own-treatment effect, holding the environment fixed</td>
+</tr>
+<tr class="even">
+<td>Spillover effect</td>
+<td>Yᵢ(0, s) − Yᵢ(0, 0)</td>
+<td>How untreated units are affected by others’ treatment</td>
+</tr>
+<tr class="odd">
+<td>Global treatment effect (GTE)</td>
+<td>E[Y(all treated)] − E[Y(none treated)]</td>
+<td>What a launch decision needs</td>
+</tr>
+</tbody>
+</table>
+<p>A unit-randomized A/B test with 50% treated estimates the direct effect at s = 0.5. If spillovers on control are negative (competition for demand or capacity), it <strong>overstates</strong> the GTE; if positive (referrals, learning), it understates it.</p>
+</section>
+<section id="design-options-and-their-trade-offs" class="level3">
+<h3 class="anchored" data-anchor-id="design-options-and-their-trade-offs">Design options and their trade-offs</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Design</th>
+<th>How it works</th>
+<th>Bias</th>
+<th>Variance and cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cluster randomization</td>
+<td>Randomize whole markets or categories</td>
+<td>Low if clusters contain most interaction</td>
+<td>High: few effective units; cluster standard errors</td>
+</tr>
+<tr class="even">
+<td>Switchback</td>
+<td>Flip a whole market between arms over time blocks</td>
+<td>Low across units; risk of carryover between blocks</td>
+<td>Moderate; needs randomization inference and burn-in periods</td>
+</tr>
+<tr class="odd">
+<td>Two-sided randomization</td>
+<td>Randomize buyers and sellers; compare cells (Johari et al., 2022)</td>
+<td>Lets you estimate bias direction and size</td>
+<td>Complex; more traffic</td>
+</tr>
+<tr class="even">
+<td>Varying treated share</td>
+<td>Randomize clusters to 0%, 50%, 100% treated</td>
+<td>Identifies direct and spillover effects</td>
+<td>Needs many clusters</td>
+</tr>
+<tr class="odd">
+<td>Budget-split (ads)</td>
+<td>Split each advertiser’s budget across arms</td>
+<td>Removes budget leakage across arms</td>
+<td>Ads-specific</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="applied-testing-a-faster-delivery-promise" class="level3">
+<h3 class="anchored" data-anchor-id="applied-testing-a-faster-delivery-promise">Applied: testing a faster delivery promise</h3>
+<p>A new algorithm shows earlier delivery dates. Treated and control customers draw on the same warehouse and driver capacity. If the promise raises treated orders, it may push control orders later, inflating the measured lift and hiding the capacity cost.</p>
+<p>A switchback design:</p>
+<ol type="1">
+<li>Randomize each region independently to treatment or control in 2-hour blocks over 4 weeks, balanced by hour of day and day of week.</li>
+<li>Drop the first 30 minutes of each block as burn-in, so orders placed under the old regime don’t contaminate the new one.</li>
+<li>Analyze block-level outcomes (orders, on-time rate, cost per package) with region and time fixed effects.</li>
+<li>Do inference by randomization inference over the block assignment, since there are few regions and outcomes are serially correlated.</li>
+<li>Report the on-time rate and cost alongside orders: the launch decision needs the net effect after capacity responds.</li>
+</ol>
+<p><strong>How to say it:</strong> “Treated and control share capacity, so a customer-level test estimates a direct effect, not the launch effect, and probably overstates it. I’d run a regional switchback with burn-in periods and randomization inference, and track capacity metrics as guardrails.”</p>
+</section>
+</section>
+<section id="practice-questions-with-model-answers" class="level2">
+<h2 class="anchored" data-anchor-id="practice-questions-with-model-answers">8. Practice questions with model answers</h2>
+<p>Answer each aloud in 6–10 minutes using the framework: estimand, identification, assumptions, estimation and inference, robustness, recommendation. Then open the model answer.</p>
+<p><strong>Q1 (medium).</strong> Prime members spend more than non-members. Why isn’t that the causal effect, and what would you estimate instead?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>The naive gap = ATE + baseline bias + (1 − π)(ATT − ATU). Heavy shoppers join (baseline bias &gt; 0) and those with larger gains join (ATT &gt; ATU), so the gap overstates the ATE on both counts. The right estimand depends on the decision: ATT to value the existing program, a LATE for marginal joiners to value a conversion campaign. Designs: randomized free-trial offers as an instrument (LATE for trial compliers); staggered event-study DiD around join dates using not-yet-joiners as controls (ATT under parallel trends, with heterogeneity-robust estimators); AIPW on long pre-join histories with a Cinelli–Hazlett sensitivity analysis. Recommendation: lead with the experimental LATE, use the observational ATT as a cross-check, and state that the conversion-campaign value is likely below both.</p>
+</div>
+</div>
+</div>
+<p><strong>Q2 (medium).</strong> You regress spending on a Prime dummy plus account-tenure dummies, assuming ignorability given tenure. What does the coefficient estimate?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Not the ATE or ATT in general. With saturated controls, OLS is a weighted average of within-tenure effects with weights proportional to P(tenure = x) · p(x)(1 − p(x)), so tenure groups where membership is near 50% dominate. If effects vary with tenure, the coefficient can differ from both ATE and ATT. Fix: estimate effects by tenure cell and reweight to the target population, use the Lin interacted regression, or use AIPW. Also check overlap: tenure cells where nearly everyone or no one is a member contribute little and signal extrapolation.</p>
+</div>
+</div>
+</div>
+<p><strong>Q3 (medium).</strong> Explain CUPED to a product manager, then to an economist. When does it not help?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>PM version: we subtract the part of each customer’s spending we could already predict from last month, so the noise shrinks and the test needs fewer customers. Economist version: it is regression adjustment on a pre-treatment covariate; with θ = Cov(Y, X)/Var(X), variance falls by (1 − ρ²) and the estimand is unchanged because X is independent of D under randomization. It does not help when ρ is low (a rare outcome like first purchase, or new customers with no history), and it must use only pre-treatment data: a covariate measured after launch becomes a bad control. With heterogeneous effects, the Lin interacted version is the safe default.</p>
+</div>
+</div>
+</div>
+<p><strong>Q4 (high).</strong> A checkout test raises conversion 2 points but average order value falls 8%. The PM wants to reject it. What do you say?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>AOV is computed among buyers, a post-treatment selected sample. If treatment induces new, lower-basket buyers, AOV falls by composition even if no one spends less. Principal strata: always-buyers appear in both arms, compliers only in treatment. The decision metric should be revenue (or contribution margin) per randomized visitor, including zeros. To assess whether always-buyers’ baskets shrank, report Lee bounds trimming the treated buyers by (p₁ − p₀)/p₁. If revenue per visitor is up and the Lee bounds include zero, recommend launch, while monitoring margin if the new buyers’ orders are costlier to fulfil.</p>
+</div>
+</div>
+</div>
+<p><strong>Q5 (high).</strong> A seller pricing tool is randomized across sellers. Treated sellers’ sales rise 12%. Is the launch effect 12%?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Probably not. Treated and control sellers compete for the same buyers, so part of the gain is diverted from control sellers (negative spillover), inflating the contrast relative to the global treatment effect. If category demand is fixed, the GTE on total sales could be near zero even though the direct effect is 12%; the welfare-relevant effects then run through prices paid by customers and seller margins. Redesign: randomize at the category level, or randomize categories to 0%, 50%, and 100% treated to separate direct and spillover effects. Measure total category GMV, prices, and customer conversion, not just treated-seller sales. Use cluster-robust or randomization inference given few categories.</p>
+</div>
+</div>
+</div>
+<p><strong>Q6 (high).</strong> Satisfaction is measured only for customers who answer a survey. Prime members answer more often. What could go wrong?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Survey response is plausibly a collider: Prime status and extreme satisfaction both raise the chance of responding. Conditioning on responders opens D → R ← Y, creating a spurious association, or masking a real one. Diagnose by comparing response rates by arm and responders’ observable traits with non-responders. Remedies: inverse-probability-of-response weighting (valid if response is ignorable given observables), Lee-style bounds if response is monotone in treatment, or switching to behavioural outcomes observed for everyone (repeat purchase, returns, contacts with customer service).</p>
+</div>
+</div>
+</div>
+<p><strong>Q7 (high).</strong> Regressing log units on log price for one product gives an elasticity of −0.3. Your prior is about −2. Explain the discrepancy and propose a design.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Simultaneity: dynamic pricing raises prices when demand is high, so price and the demand shock are positively correlated, biasing the elasticity toward zero (or even positive). Dropping stocked-out days adds selection on a collider, since high-demand days stock out, and observed units are censored at inventory. Designs: instrument price with supplier cost shocks or exogenous promotion schedules (check the first stage and the exclusion restriction, for example that promotions don’t also change page placement); exploit randomized price tests where they exist; model stockouts as censoring. Pool across similar products with a hierarchical model to stabilise product-level estimates. Report a LATE-style interpretation: the elasticity is identified for the price changes the instrument induces.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="coding-drill-four-traps-in-one-simulation" class="level2">
+<h2 class="anchored" data-anchor-id="coding-drill-four-traps-in-one-simulation">9. Coding drill: four traps in one simulation</h2>
+<p>This 45-minute drill reproduces the lesson’s main results with known ground truth: the three-part bias decomposition, OLS weighting under heterogeneity, CUPED, and the AOV trap. Run it in Python (Google Colab is free); it needs numpy, pandas, and statsmodels.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">42</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>n <span class="op">=</span> <span class="dv">200_000</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Confounder and heterogeneous effects: heavier past spenders gain more</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>past <span class="op">=</span> rng.normal(<span class="dv">500</span>, <span class="dv">150</span>, n)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>tau_i <span class="op">=</span> <span class="dv">150</span> <span class="op">+</span> <span class="fl">0.6</span> <span class="op">*</span> (past <span class="op">-</span> <span class="dv">500</span>)          <span class="co"># true ATE = 150</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>y0 <span class="op">=</span> <span class="dv">200</span> <span class="op">+</span> <span class="fl">1.5</span> <span class="op">*</span> past <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">100</span>, n)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>y1 <span class="op">=</span> y0 <span class="op">+</span> tau_i</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- 1. Observational world: selection on levels AND gains ----</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>p_join <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>(past <span class="op">-</span> <span class="dv">600</span>) <span class="op">/</span> <span class="dv">100</span>))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> rng.binomial(<span class="dv">1</span>, p_join)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> np.where(d <span class="op">==</span> <span class="dv">1</span>, y1, y0)</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pd.DataFrame({<span class="st">"past"</span>: past, <span class="st">"d"</span>: d, <span class="st">"y"</span>: y, <span class="st">"y0"</span>: y0, <span class="st">"tau"</span>: tau_i})</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>pi <span class="op">=</span> d.mean()</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>ate <span class="op">=</span> tau_i.mean()</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>att <span class="op">=</span> df.loc[df.d <span class="op">==</span> <span class="dv">1</span>, <span class="st">"tau"</span>].mean()</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>atu <span class="op">=</span> df.loc[df.d <span class="op">==</span> <span class="dv">0</span>, <span class="st">"tau"</span>].mean()</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>naive <span class="op">=</span> df.loc[df.d <span class="op">==</span> <span class="dv">1</span>, <span class="st">"y"</span>].mean() <span class="op">-</span> df.loc[df.d <span class="op">==</span> <span class="dv">0</span>, <span class="st">"y"</span>].mean()</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>baseline <span class="op">=</span> df.loc[df.d <span class="op">==</span> <span class="dv">1</span>, <span class="st">"y0"</span>].mean() <span class="op">-</span> df.loc[df.d <span class="op">==</span> <span class="dv">0</span>, <span class="st">"y0"</span>].mean()</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>het <span class="op">=</span> (<span class="dv">1</span> <span class="op">-</span> pi) <span class="op">*</span> (att <span class="op">-</span> atu)</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"ATE </span><span class="sc">{</span>ate<span class="sc">:.1f}</span><span class="ss">  ATT </span><span class="sc">{</span>att<span class="sc">:.1f}</span><span class="ss">  ATU </span><span class="sc">{</span>atu<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Naive </span><span class="sc">{</span>naive<span class="sc">:.1f}</span><span class="ss"> = ATE + baseline </span><span class="sc">{</span>baseline<span class="sc">:.1f}</span><span class="ss"> + het </span><span class="sc">{</span>het<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- 2. OLS weighting vs. Lin interacted regression ----</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>df[<span class="st">"pc"</span>] <span class="op">=</span> df.past <span class="op">-</span> df.past.mean()</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>ols <span class="op">=</span> smf.ols(<span class="st">"y ~ d + past"</span>, data<span class="op">=</span>df).fit().params[<span class="st">"d"</span>]</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>lin <span class="op">=</span> smf.ols(<span class="st">"y ~ d * pc"</span>, data<span class="op">=</span>df).fit().params[<span class="st">"d"</span>]</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Additive OLS </span><span class="sc">{</span>ols<span class="sc">:.1f}</span><span class="ss">   Lin interacted </span><span class="sc">{</span>lin<span class="sc">:.1f}</span><span class="ss">"</span>)</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- 3. Randomized world + CUPED ----</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>z <span class="op">=</span> rng.binomial(<span class="dv">1</span>, <span class="fl">0.5</span>, n)</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> pd.DataFrame({<span class="st">"z"</span>: z, <span class="st">"y"</span>: np.where(z <span class="op">==</span> <span class="dv">1</span>, y1, y0), <span class="st">"past"</span>: past})</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>raw <span class="op">=</span> smf.ols(<span class="st">"y ~ z"</span>, data<span class="op">=</span>r).fit(cov_type<span class="op">=</span><span class="st">"HC1"</span>)</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>theta <span class="op">=</span> np.cov(r.y, r.past)[<span class="dv">0</span>, <span class="dv">1</span>] <span class="op">/</span> r.past.var()</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>r[<span class="st">"y_cuped"</span>] <span class="op">=</span> r.y <span class="op">-</span> theta <span class="op">*</span> (r.past <span class="op">-</span> r.past.mean())</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>cup <span class="op">=</span> smf.ols(<span class="st">"y_cuped ~ z"</span>, data<span class="op">=</span>r).fit(cov_type<span class="op">=</span><span class="st">"HC1"</span>)</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Diff in means </span><span class="sc">{</span>raw<span class="sc">.</span>params[<span class="st">'z'</span>]<span class="sc">:.1f}</span><span class="ss"> (se </span><span class="sc">{</span>raw<span class="sc">.</span>bse[<span class="st">'z'</span>]<span class="sc">:.2f}</span><span class="ss">); "</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"CUPED </span><span class="sc">{</span>cup<span class="sc">.</span>params[<span class="st">'z'</span>]<span class="sc">:.1f}</span><span class="ss"> (se </span><span class="sc">{</span>cup<span class="sc">.</span>bse[<span class="st">'z'</span>]<span class="sc">:.2f}</span><span class="ss">)"</span>)</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="co"># ---- 4. AOV trap: treatment raises conversion, NOT basket size ----</span></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>buy_p <span class="op">=</span> <span class="dv">1</span> <span class="op">/</span> (<span class="dv">1</span> <span class="op">+</span> np.exp(<span class="op">-</span>(<span class="op">-</span><span class="dv">1</span> <span class="op">+</span> <span class="fl">0.01</span> <span class="op">*</span> (past <span class="op">-</span> <span class="dv">500</span>) <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> z)))</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>r[<span class="st">"buy"</span>] <span class="op">=</span> rng.binomial(<span class="dv">1</span>, buy_p)</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>order_val <span class="op">=</span> np.maximum(<span class="dv">20</span>, <span class="dv">20</span> <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> past <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">20</span>, n))</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>r[<span class="st">"rev"</span>] <span class="op">=</span> r.buy <span class="op">*</span> order_val</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>t, c <span class="op">=</span> r.z <span class="op">==</span> <span class="dv">1</span>, r.z <span class="op">==</span> <span class="dv">0</span></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Conversion lift </span><span class="sc">{</span>r[t]<span class="sc">.</span>buy<span class="sc">.</span>mean() <span class="op">-</span> r[c]<span class="sc">.</span>buy<span class="sc">.</span>mean()<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"AOV diff </span><span class="sc">{</span>r[t <span class="op">&amp;</span> (r.buy <span class="op">==</span> <span class="dv">1</span>)]<span class="sc">.</span>rev<span class="sc">.</span>mean() <span class="op">-</span> r[c <span class="op">&amp;</span> (r.buy <span class="op">==</span> <span class="dv">1</span>)]<span class="sc">.</span>rev<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Revenue/visitor diff </span><span class="sc">{</span>r[t]<span class="sc">.</span>rev<span class="sc">.</span>mean() <span class="op">-</span> r[c]<span class="sc">.</span>rev<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Results from a test run (seed 42)</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity</th>
+<th>Value</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ATE / ATT / ATU</td>
+<td>149.9 / 216.0 / 117.9</td>
+<td>Selection on gains: ATT &gt; ATE &gt; ATU</td>
+</tr>
+<tr class="even">
+<td>Naive difference</td>
+<td>460.6 = 149.9 + 244.6 + 66.1</td>
+<td>Section 2 decomposition, exactly</td>
+</tr>
+<tr class="odd">
+<td>Additive OLS controlling for past</td>
+<td>185.0</td>
+<td>Recovers neither ATE nor ATT (Section 4 weighting)</td>
+</tr>
+<tr class="even">
+<td>Lin interacted regression</td>
+<td>149.5</td>
+<td>Recovers the ATE</td>
+</tr>
+<tr class="odd">
+<td>Difference in means (RCT), SE</td>
+<td>151.3, 1.30</td>
+<td>Unbiased</td>
+</tr>
+<tr class="even">
+<td>CUPED estimate, SE</td>
+<td>149.9, 0.49</td>
+<td>Same estimand, variance down about 86%</td>
+</tr>
+<tr class="odd">
+<td>Conversion lift / AOV diff / revenue-per-visitor diff</td>
+<td>+8.4 pts / −$3.20 / +$10.60</td>
+<td>AOV falls with zero true basket effect (Section 5)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Extensions</strong></p>
+<ol type="1">
+<li>Change <code>p_join</code> to centre on 500 instead of 600 and explain why additive OLS now lands near the ATE.</li>
+<li>Compute OLS’s implied weights, p(x)(1 − p(x)), by decile of <code>past</code>, and reproduce 185 as a weighted average of decile effects.</li>
+<li>Implement Lee bounds for the AOV effect on always-buyers: trim the top and bottom (p₁ − p₀)/p₁ of treated buyers’ order values.</li>
+<li>Add an unobserved confounder correlated with <code>past</code> and run Oster’s or Cinelli–Hazlett’s sensitivity analysis (Python: <code>PySensemakr</code>).</li>
+</ol>
+</section>
+<section id="self-check-quiz" class="level2">
+<h2 class="anchored" data-anchor-id="self-check-quiz">10. Self-check quiz</h2>
+<p>You are ready for Day 2 if you can answer 10 of these 12 without looking back, each in under two minutes.</p>
+<ul class="task-list">
+<li><label><input type="checkbox">Write ATE in terms of ATT, ATU, and π, and explain when ATT &gt; ATE.</label></li>
+<li><label><input type="checkbox">Write the three-term decomposition of the naive difference relative to the ATE.</label></li>
+<li><label><input type="checkbox">Which estimand values a campaign to convert non-members, and why is it not the ATT?</label></li>
+<li><label><input type="checkbox">What is the difference between Neyman and Fisher inference, and when do you prefer Fisher?</label></li>
+<li><label><input type="checkbox">State Freedman’s critique of regression adjustment and Lin’s fix.</label></li>
+<li><label><input type="checkbox">Derive CUPED’s variance reduction factor.</label></li>
+<li><label><input type="checkbox">Under ignorability with saturated controls, what weights does OLS put on cell effects?</label></li>
+<li><label><input type="checkbox">What does a Cinelli–Hazlett robustness value of 0.15 mean?</label></li>
+<li><label><input type="checkbox">Why does AOV fall when a treatment adds low-basket buyers, and what metric should be primary?</label></li>
+<li><label><input type="checkbox">State the backdoor criterion and give an example of M-bias.</label></li>
+<li><label><input type="checkbox">Define the direct, spillover, and global treatment effects, and say which a customer-level A/B test estimates.</label></li>
+<li><label><input type="checkbox">Design a switchback for a capacity-constrained delivery change, including burn-in and inference.</label></li>
+</ul>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Answers to the harder items">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Answers to the harder items
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>CUPED: Var(Y − θX) is minimized at θ = Cov(Y, X)/Var(X), giving Var(Y)(1 − ρ²). OLS weights: proportional to P(X = x) · p(x)(1 − p(x)). Robustness value 0.15: a confounder explaining 15% of the residual variance of both treatment and outcome would reduce the estimate to zero. A customer-level A/B test estimates the direct effect at the experiment’s treated share, not the GTE.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="recent-papers-for-your-notes" class="level2">
+<h2 class="anchored" data-anchor-id="recent-papers-for-your-notes">Recent papers for your notes</h2>
+<p>Recent methodology work on causal foundations. For each paper: what it’s about, why it matters for an Amazon interview, and prompts to structure your notes. Summaries are in my own words from abstracts and published descriptions; read the papers for details.</p>
+<section id="imbens-2024-causal-inference-in-the-social-sciences" class="level3">
+<h3 class="anchored" data-anchor-id="imbens-2024-causal-inference-in-the-social-sciences">1. Imbens (2024), “Causal Inference in the Social Sciences”</h3>
+<ul>
+<li><strong>Source:</strong> <em>Annual Review of Statistics and Its Application</em> 11: 123–152. <a href="https://doi.org/10.1146/annurev-statistics-033121-114601">DOI link</a></li>
+<li><strong>What it is:</strong> a review by a Nobel laureate of how potential-outcome methods reshaped empirical work in the social and biomedical sciences, with a list of open questions.</li>
+<li><strong>Why it matters:</strong> a compact map of the field that links Day 1 concepts (estimands, assignment mechanisms) to every design in later days.</li>
+<li><strong>Note prompts:</strong> Which designs does Imbens consider most credible and why? What open questions does he list? Which apply to platform experiments?</li>
+</ul>
+</section>
+<section id="imbens-2024-nobel-prize-lecture" class="level3">
+<h3 class="anchored" data-anchor-id="imbens-2024-nobel-prize-lecture">2. Imbens (2024), Nobel Prize lecture</h3>
+<ul>
+<li><strong>Source:</strong> <a href="https://nobelprize.org/uploads/2024/11/imbens-lecture.pdf">Nobel lecture PDF</a></li>
+<li><strong>What it is:</strong> an essay on how two traditions, randomized-experiment analysis in statistics and econometric identification, evolved separately and then converged, including the 1980s credibility crisis in econometrics.</li>
+<li><strong>Why it matters:</strong> gives you the intellectual history behind the “credibility revolution”, useful for framing answers about why design beats modelling.</li>
+<li><strong>Note prompts:</strong> What caused the credibility crisis? How did the potential-outcomes and econometric traditions merge?</li>
+</ul>
+</section>
+<section id="cinelli-feller-imbens-kennedy-magliacane-zubizarreta-2025-challenges-in-statistics-a-dozen-challenges-in-causality-and-causal-inference" class="level3">
+<h3 class="anchored" data-anchor-id="cinelli-feller-imbens-kennedy-magliacane-zubizarreta-2025-challenges-in-statistics-a-dozen-challenges-in-causality-and-causal-inference">3. Cinelli, Feller, Imbens, Kennedy, Magliacane &amp; Zubizarreta (2025), “Challenges in Statistics: A Dozen Challenges in Causality and Causal Inference”</h3>
+<ul>
+<li><strong>Source:</strong> arXiv:2508.17099, submitted to <em>Statistical Science</em>. <a href="https://arxiv.org/abs/2508.17099v1">arXiv</a></li>
+<li><strong>What it is:</strong> leading methodologists lay out twelve open research challenges in causal inference, starting from a working definition of the field.</li>
+<li><strong>Why it matters:</strong> tells you where the frontier is; mentioning one of these challenges and how it shows up at Amazon signals depth.</li>
+<li><strong>Note prompts:</strong> List the twelve challenges. Pick two relevant to marketplaces (interference, heterogeneity, long-run effects?) and write how you’d approach each.</li>
+</ul>
+</section>
+<section id="athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" class="level3">
+<h3 class="anchored" data-anchor-id="athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies">4. Athey, Chetty &amp; Imbens, “Using Experiments to Correct for Selection in Observational Studies”</h3>
+<ul>
+<li><strong>Source:</strong> arXiv:2006.09676 (revised May 2025).</li>
+<li><strong>What it is:</strong> combines a short experiment with a large observational dataset: the experiment measures selection bias in a short-run outcome, which is then used to correct observational estimates of long-run effects.</li>
+<li><strong>Why it matters:</strong> Amazon has many short experiments and huge observational logs; this is a principled way to combine them.</li>
+<li><strong>Note prompts:</strong> What assumption links the bias in short-run and long-run outcomes? When would it fail? How does it relate to the surrogate index (Day 8)?</li>
+</ul>
+</section>
+</section>
+<section id="roth-hull-explanations-the-clearest-framing-of-day-1" class="level2">
+<h2 class="anchored" data-anchor-id="roth-hull-explanations-the-clearest-framing-of-day-1">Roth &amp; Hull explanations: the clearest framing of Day 1</h2>
+<p><strong>Source:</strong> Jon Roth, Econ 1630 lecture slides (Brown University), developed with Peter Hull. Chapters 1, 4 and 5: <a href="https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter1/Chapter1_v1_handout.pdf">Ch. 1</a> · <a href="https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter4/Chapter4_v1_handout.pdf">Ch. 4</a> · <a href="https://github.com/jonathandroth/Econ1630_Github/blob/master/Lectures/Chapter5/Chapter5_v1_handout.pdf">Ch. 5</a>. Released under the MIT License; summarized here in my own words with attribution.</p>
+<section id="four-layers-sample-estimator-estimand-target-parameter" class="level3">
+<h3 class="anchored" data-anchor-id="four-layers-sample-estimator-estimand-target-parameter">1. Four layers: sample, estimator, estimand, target parameter</h3>
+<p>Roth and Hull separate every empirical question into four objects:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Meaning</th>
+<th>College example from the slides</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sample</td>
+<td>The data you actually have</td>
+<td>A survey of Brown and URI graduates</td>
+</tr>
+<tr class="even">
+<td>Estimator</td>
+<td>A function of the sample</td>
+<td>Difference in surveyed graduates’ mean earnings</td>
+</tr>
+<tr class="odd">
+<td>Estimand</td>
+<td>The same function computed on the whole population’s observable data</td>
+<td>Difference in mean earnings of all Brown vs.&nbsp;all URI graduates</td>
+</tr>
+<tr class="even">
+<td>Target parameter</td>
+<td>What you actually want</td>
+<td>The causal effect of attending Brown instead of URI</td>
+</tr>
+</tbody>
+</table>
+<p>Going from estimator to estimand is <strong>statistical inference</strong> (sampling uncertainty). Going from estimand to target parameter is <strong>identification</strong> (the counterfactual problem). Data alone can never answer the second step; it always needs assumptions.</p>
+<p><strong>Why this helps in interviews:</strong> when someone raises a concern, say which layer it belongs to. “The confidence interval is wide” is an inference problem, fixed by more data or variance reduction. “Heavy shoppers self-select into Prime” is an identification problem: more data won’t fix it, only a better design will. Mixing the two is one of the most common mistakes candidates make.</p>
+</section>
+<section id="why-identification-is-hard-in-one-line" class="level3">
+<h3 class="anchored" data-anchor-id="why-identification-is-hard-in-one-line">2. Why identification is hard, in one line</h3>
+<p>The causal effect of Brown for Brown students needs E[Y(0) | D = 1], the URI earnings of Brown students, which no dataset contains because Brown students never attended URI. Randomization works because it makes E[Y(0) | D = 1] equal to E[Y(0) | D = 0], which is observable. This is the same selection-bias term as Section 2 of this lesson, seen from the counterfactual side.</p>
+</section>
+<section id="regression-in-an-experiment-is-just-a-difference-in-means" class="level3">
+<h3 class="anchored" data-anchor-id="regression-in-an-experiment-is-just-a-difference-in-means">3. Regression in an experiment is just a difference in means</h3>
+<p>With a binary treatment, E[Y | D = d] = E[Y | D = 0] + (E[Y | D = 1] − E[Y | D = 0]) × d.&nbsp;The conditional mean is <em>exactly</em> linear in d, so the OLS slope equals the difference in means, the ATE estimate in an RCT. OLS is then a convenient way to get the estimate and its standard error, with no linearity assumption needed. (Their example: the WorkAdvance job-training experiment run by MDRC.)</p>
+<p><strong>Regressions as approximations.</strong> When the conditional mean isn’t linear, OLS still gives the best linear approximation to it in mean-squared error. This is why Section 4’s warning matters: with controls, a regression coefficient is a particular weighted summary, not automatically the effect you want.</p>
+</section>
+<section id="omitted-variable-bias-as-two-correlations" class="level3">
+<h3 class="anchored" data-anchor-id="omitted-variable-bias-as-two-correlations">4. Omitted variable bias as “two correlations”</h3>
+<p>Short-regression coefficient = coefficient you wanted + (effect of the omitted variable on Y) × (slope from regressing the omitted variable on D). Roth and Hull’s plain-language rule:</p>
+<ul>
+<li>OVB is large only if the omitted variable is <strong>both</strong> strongly related to the outcome <strong>and</strong> strongly related to treatment.</li>
+<li>With other controls included, both relationships are measured <strong>after partialling out those controls</strong>.</li>
+<li>If either relationship is zero, there is no bias; the bias is positive exactly when the two relationships have the same sign.</li>
+</ul>
+<p><strong>Interview use:</strong> when asked “what could bias this?”, name a specific omitted variable and argue both relationships and their signs. That’s more convincing than a generic “there might be confounders”.</p>
+</section>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><p>Borusyak, K., &amp; Hull, P. (2024). Negative weights are no concern in design-based specifications. <em>AEA Papers and Proceedings</em>, 114, 597–600.</p></li>
+<li><p>Hull, P. <em>Applied Econometrics II</em> lecture slides (Brown University, 2026) and <em>A Crash Course in Design-Based Econometrics</em> (2025). Summarized in our own words.</p></li>
+<li><p>Roth, J., &amp; Sant’Anna, P. H. C. (2023). When is parallel trends sensitive to functional form? <em>Econometrica</em>, 91(2), 737–747.</p></li>
+<li><p>Angrist, J. D. (1998). Estimating the labor market impact of voluntary military service using Social Security data on military applicants. <em>Econometrica</em>, 66(2), 249–288.</p></li>
+<li><p>Aronow, P. M., &amp; Samii, C. (2017). Estimating average causal effects under general interference, with application to a social network experiment. <em>Annals of Applied Statistics</em>, 11(4), 1912–1947.</p></li>
+<li><p>Athey, S., Chetty, R., &amp; Imbens, G. W. Using experiments to correct for selection in observational studies. arXiv:2006.09676 (revised 2025).</p></li>
+<li><p>Cinelli, C., Feller, A., Imbens, G., Kennedy, E., Magliacane, S., &amp; Zubizarreta, J. (2025). Challenges in statistics: A dozen challenges in causality and causal inference. arXiv:2508.17099.</p></li>
+<li><p>Cinelli, C., &amp; Hazlett, C. (2020). Making sense of sensitivity: Extending omitted variable bias. <em>Journal of the Royal Statistical Society: Series B</em>, 82(1), 39–67.</p></li>
+<li><p>Deng, A., Xu, Y., Kohavi, R., &amp; Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. <em>Proceedings of WSDM 2013</em>, 123–132.</p></li>
+<li><p>Freedman, D. A. (2008). On regression adjustments to experimental data. <em>Advances in Applied Mathematics</em>, 40(2), 180–193.</p></li>
+<li><p>Imai, K., Keele, L., &amp; Tingley, D. (2010). A general approach to causal mediation analysis. <em>Psychological Methods</em>, 15(4), 309–334.</p></li>
+<li><p>Imbens, G. W. (2024). Causal inference in the social sciences. <em>Annual Review of Statistics and Its Application</em>, 11, 123–152.</p></li>
+<li><p>Imbens, G. W. (2024). Nobel Prize lecture in economic sciences (delivered 2021, published by the Nobel Foundation).</p></li>
+<li><p>Johari, R., Li, H., Liskovich, I., &amp; Weintraub, G. Y. (2022). Experimental design in two-sided platforms: An analysis of bias. <em>Management Science</em>, 68(10), 7069–7089.</p></li>
+<li><p>Lee, D. S. (2009). Training, wages, and sample selection: Estimating sharp bounds on treatment effects. <em>Review of Economic Studies</em>, 76(3), 1071–1102.</p></li>
+<li><p>Lin, W. (2013). Agnostic notes on regression adjustments to experimental data: Reexamining Freedman’s critique. <em>Annals of Applied Statistics</em>, 7(1), 295–318.</p></li>
+<li><p>Oster, E. (2019). Unobservable selection and coefficient stability: Theory and evidence. <em>Journal of Business &amp; Economic Statistics</em>, 37(2), 187–204.</p></li>
+<li><p>Pearl, J. (2009). <em>Causality: Models, Reasoning, and Inference</em> (2nd ed.). Cambridge University Press.</p></li>
+<li><p>Roth, J., with Hull, P. <em>Econ 1630: Applied Econometrics</em> lecture slides, Brown University. <a href="https://github.com/jonathandroth/Econ1630_Github">github.com/jonathandroth/Econ1630_Github</a> (MIT License).</p></li>
+<li><p>Rubin, D. B. (1974). Estimating causal effects of treatments in randomized and nonrandomized studies. <em>Journal of Educational Psychology</em>, 66(5), 688–701.</p></li>
+<li><p>Słoczyński, T. (2022). Interpreting OLS estimands when treatment effects are heterogeneous: Smaller groups get larger weights. <em>Review of Economics and Statistics</em>, 104(3), 501–509.</p></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./index.html" class="pagination-link" aria-label="About this book">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">About this book</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./day02.html" class="pagination-link" aria-label="Day 2 — A/B testing at scale">
+        <span class="nav-page-text"><span class="chapter-title">Day 2 — A/B testing at scale</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Causal Inference and ML for Economist Interviews · Hitanshu Pandit</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day01.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>© 2026 Hitanshu Pandit · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

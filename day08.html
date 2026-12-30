@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Day 8 — Demand, forecasting, and long-run effects – Causal Inference and ML for Economist Interviews</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./day09.html" rel="next">
+<link href="./day07.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-457bc3246ce13ac315f8e8ebea2aa899.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-ce446f277181ddad0cf6bbbe2927540b.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day06.html">Machine learning and applied economics</a></li><li class="breadcrumb-item"><a href="./day08.html"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Causal Inference and ML for Economist Interviews</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/hitanshupandit/causal-interview-book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Causal inference</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day01.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 1 — Causal foundations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day02.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 2 — A/B testing at scale</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day03.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 3 — Difference-in-differences and event studies</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day04.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 4 — Instrumental variables and regression discontinuity</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day05.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 5 — Observational methods and synthetic control</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Machine learning and applied economics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day06.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 6 — Machine learning for economists</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day07.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 7 — Causal machine learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day08.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Interview performance</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day09.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 9 — Coding and business cases</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day10.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 10 — Job talk, Leadership Principles, and a full mock interview</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#demand-estimation-elasticities-substitution-and-discrete-choice" id="toc-demand-estimation-elasticities-substitution-and-discrete-choice" class="nav-link active" data-scroll-target="#demand-estimation-elasticities-substitution-and-discrete-choice">1. Demand estimation: elasticities, substitution, and discrete choice</a>
+  <ul class="collapse">
+  <li><a href="#theory" id="toc-theory" class="nav-link" data-scroll-target="#theory">Theory</a></li>
+  <li><a href="#applied-pricing-a-private-label-battery" id="toc-applied-pricing-a-private-label-battery" class="nav-link" data-scroll-target="#applied-pricing-a-private-label-battery">Applied: pricing a private-label battery</a></li>
+  </ul></li>
+  <li><a href="#forecasting-time-series-hierarchies-and-probabilistic-forecasts" id="toc-forecasting-time-series-hierarchies-and-probabilistic-forecasts" class="nav-link" data-scroll-target="#forecasting-time-series-hierarchies-and-probabilistic-forecasts">2. Forecasting: time series, hierarchies, and probabilistic forecasts</a>
+  <ul class="collapse">
+  <li><a href="#theory-1" id="toc-theory-1" class="nav-link" data-scroll-target="#theory-1">Theory</a></li>
+  <li><a href="#applied-in-the-drill" id="toc-applied-in-the-drill" class="nav-link" data-scroll-target="#applied-in-the-drill">Applied: in the drill</a></li>
+  </ul></li>
+  <li><a href="#hierarchical-bayes-and-shrinkage" id="toc-hierarchical-bayes-and-shrinkage" class="nav-link" data-scroll-target="#hierarchical-bayes-and-shrinkage">3. Hierarchical Bayes and shrinkage</a>
+  <ul class="collapse">
+  <li><a href="#theory-2" id="toc-theory-2" class="nav-link" data-scroll-target="#theory-2">Theory</a></li>
+  <li><a href="#applied-in-the-drill-1" id="toc-applied-in-the-drill-1" class="nav-link" data-scroll-target="#applied-in-the-drill-1">Applied: in the drill</a></li>
+  </ul></li>
+  <li><a href="#long-run-effects-surrogates-holdouts-and-lifetime-value" id="toc-long-run-effects-surrogates-holdouts-and-lifetime-value" class="nav-link" data-scroll-target="#long-run-effects-surrogates-holdouts-and-lifetime-value">4. Long-run effects: surrogates, holdouts, and lifetime value</a>
+  <ul class="collapse">
+  <li><a href="#theory-3" id="toc-theory-3" class="nav-link" data-scroll-target="#theory-3">Theory</a></li>
+  <li><a href="#applied-in-the-drill-2" id="toc-applied-in-the-drill-2" class="nav-link" data-scroll-target="#applied-in-the-drill-2">Applied: in the drill</a></li>
+  </ul></li>
+  <li><a href="#b.-nonlinear-outcomes-binary-counts-and-zeros" id="toc-b.-nonlinear-outcomes-binary-counts-and-zeros" class="nav-link" data-scroll-target="#b.-nonlinear-outcomes-binary-counts-and-zeros">4b. Nonlinear outcomes: binary, counts, and zeros</a>
+  <ul class="collapse">
+  <li><a href="#theory-4" id="toc-theory-4" class="nav-link" data-scroll-target="#theory-4">Theory</a></li>
+  <li><a href="#applied-revenue-per-visitor-in-a-checkout-test" id="toc-applied-revenue-per-visitor-in-a-checkout-test" class="nav-link" data-scroll-target="#applied-revenue-per-visitor-in-a-checkout-test">Applied: revenue per visitor in a checkout test</a></li>
+  </ul></li>
+  <li><a href="#end-to-end-case-launching-a-new-private-label-product" id="toc-end-to-end-case-launching-a-new-private-label-product" class="nav-link" data-scroll-target="#end-to-end-case-launching-a-new-private-label-product">5. End-to-end case: launching a new private-label product</a></li>
+  <li><a href="#practice-questions-with-model-answers" id="toc-practice-questions-with-model-answers" class="nav-link" data-scroll-target="#practice-questions-with-model-answers">6. Practice questions with model answers</a></li>
+  <li><a href="#coding-drill-forecasts-shrinkage-and-a-surrogate-index" id="toc-coding-drill-forecasts-shrinkage-and-a-surrogate-index" class="nav-link" data-scroll-target="#coding-drill-forecasts-shrinkage-and-a-surrogate-index">7. Coding drill: forecasts, shrinkage, and a surrogate index</a>
+  <ul class="collapse">
+  <li><a href="#part-d-binary-and-zero-heavy-outcomes" id="toc-part-d-binary-and-zero-heavy-outcomes" class="nav-link" data-scroll-target="#part-d-binary-and-zero-heavy-outcomes">Part D: binary and zero-heavy outcomes</a></li>
+  </ul></li>
+  <li><a href="#self-check-quiz" id="toc-self-check-quiz" class="nav-link" data-scroll-target="#self-check-quiz">8. Self-check quiz</a></li>
+  <li><a href="#recent-papers-for-your-notes" id="toc-recent-papers-for-your-notes" class="nav-link" data-scroll-target="#recent-papers-for-your-notes">Recent papers for your notes</a>
+  <ul class="collapse">
+  <li><a href="#athey-chetty-imbens-kang-2025-the-surrogate-index-combining-short-term-proxies-to-estimate-long-term-treatment-effects-more-rapidly-and-precisely" id="toc-athey-chetty-imbens-kang-2025-the-surrogate-index-combining-short-term-proxies-to-estimate-long-term-treatment-effects-more-rapidly-and-precisely" class="nav-link" data-scroll-target="#athey-chetty-imbens-kang-2025-the-surrogate-index-combining-short-term-proxies-to-estimate-long-term-treatment-effects-more-rapidly-and-precisely">1. Athey, Chetty, Imbens &amp; Kang (2025), “The Surrogate Index: Combining Short-Term Proxies to Estimate Long-Term Treatment Effects More Rapidly and Precisely”</a></li>
+  <li><a href="#ansari-et-al.-2024-chronos-learning-the-language-of-time-series" id="toc-ansari-et-al.-2024-chronos-learning-the-language-of-time-series" class="nav-link" data-scroll-target="#ansari-et-al.-2024-chronos-learning-the-language-of-time-series">2. Ansari et al.&nbsp;(2024), “Chronos: Learning the Language of Time Series”</a></li>
+  <li><a href="#makridakis-spiliotis-assimakopoulos-2022-m5-accuracy-competition-results-findings-and-conclusions" id="toc-makridakis-spiliotis-assimakopoulos-2022-m5-accuracy-competition-results-findings-and-conclusions" class="nav-link" data-scroll-target="#makridakis-spiliotis-assimakopoulos-2022-m5-accuracy-competition-results-findings-and-conclusions">3. Makridakis, Spiliotis &amp; Assimakopoulos (2022), “M5 Accuracy Competition: Results, Findings, and Conclusions”</a></li>
+  <li><a href="#athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" id="toc-athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" class="nav-link" data-scroll-target="#athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies">4. Athey, Chetty &amp; Imbens, “Using Experiments to Correct for Selection in Observational Studies”</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day08.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day06.html">Machine learning and applied economics</a></li><li class="breadcrumb-item"><a href="./day08.html"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note no-icon">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Drill scripts: <a href="code/day08_drill.py"><code>code/day08_drill.py</code></a>, <a href="code/day08_nonlinear_drill.py"><code>code/day08_nonlinear_drill.py</code></a>. Every results table in this chapter is the actual output of that code (see <a href="./index.html#accuracy">About this book</a>).</p>
+</div>
+</div>
+</div>
+<p>This lesson is self-contained and written for a PhD economist. It connects econometrics to the problems Amazon economists work on daily: pricing, inventory, supply chain, and measuring effects that take months to appear. Budget 5–6 hours.</p>
+<section id="demand-estimation-elasticities-substitution-and-discrete-choice" class="level2">
+<h2 class="anchored" data-anchor-id="demand-estimation-elasticities-substitution-and-discrete-choice">1. Demand estimation: elasticities, substitution, and discrete choice</h2>
+<p>Pricing decisions need two things: how much a product’s sales respond to its own price, and where lost sales go. The second question, substitution, is what separates an IO-trained economist’s answer from a regression.</p>
+<section id="theory" class="level3">
+<h3 class="anchored" data-anchor-id="theory">Theory</h3>
+<p><strong>Elasticities.</strong> Own-price elasticity ε_jj = (∂q_j/∂p_j)(p_j/q_j); cross-price elasticity ε_jk = (∂q_j/∂p_k)(p_k/q_j). Identification needs exogenous price variation (Day 4: cost shocks, randomized price tests), since prices respond to demand.</p>
+<p><strong>Profit-maximizing price (single product).</strong> With marginal cost c, the Lerner condition is (p − c)/p = −1/ε. An elasticity of −2 implies a 50% margin; −4 implies 25%. For a multi-product retailer, the relevant elasticity accounts for substitution to its other products: a price cut that mainly cannibalizes sister products adds little profit.</p>
+<p><strong>Diversion ratio.</strong> The share of sales lost by product j when its price rises that go to product k:</p>
+<p><span class="math display">\[
+D_{jk} = -\frac{\partial q_k / \partial p_j}{\partial q_j / \partial p_j}
+\]</span></p>
+<p>High diversion to your own products means a price increase loses little; high diversion to competitors means it loses a lot. Diversion ratios are central in merger analysis and in private-label pricing.</p>
+<p><strong>Logit demand.</strong> Consumer i’s utility for product j: u_ij = x_jβ − αp_j + ξ_j + ε_ij, with ε_ij i.i.d. extreme value and an outside option (not buying) with utility normalized to 0. Market shares:</p>
+<p><span class="math display">\[
+s_j = \frac{\exp(\delta_j)}{1 + \sum_k \exp(\delta_k)}, \qquad \ln s_j - \ln s_0 = x_j\beta - \alpha p_j + \xi_j
+\]</span></p>
+<p>The second expression (Berry, 1994) turns demand estimation into a linear IV regression; ξ_j (unobserved quality) is correlated with price, so instrument price. Elasticities: own ε_jj = −αp_j(1 − s_j); cross ε_jk = αp_k s_k.</p>
+<p><strong>The IIA problem.</strong> In plain logit, cross-elasticities depend only on the other product’s share, not on similarity: a price rise on one brand of headphones diverts to a toaster in proportion to the toaster’s share. Fixes: <strong>nested logit</strong> (products grouped into nests; closer substitution within nests) and <strong>random coefficients logit (BLP; Berry, Levinsohn &amp; Pakes, 1995)</strong>, where preference heterogeneity (price sensitivity, taste for features) generates realistic substitution: customers who leave a premium product go to other premium products.</p>
+<p><strong>Dynamic demand.</strong> Temporary price cuts trigger stockpiling and purchase acceleration; static models then overstate long-run elasticity. Check for a post-promotion dip and distinguish temporary from permanent price changes.</p>
+</section>
+<section id="applied-pricing-a-private-label-battery" class="level3">
+<h3 class="anchored" data-anchor-id="applied-pricing-a-private-label-battery">Applied: pricing a private-label battery</h3>
+<p>Amazon considers cutting the price of its own AA batteries by 10%.</p>
+<ul>
+<li>Own elasticity from randomized price tests: −2.5, so units rise about 25%.</li>
+<li>But diversion: estimate where the additional sales come from. If 60% come from other brands sold on Amazon (on which Amazon earns referral fees) and 10% from the outside option, the incremental profit is far smaller than the unit increase suggests.</li>
+<li>Net profit effect = gain on private label − lost margin and fees on diverted third-party sales + any market expansion. A nested logit with a “batteries” nest gives the diversion ratios, but it needs two instruments: a cost shock identifies the price coefficient, and a second instrument is needed for the within-nest correlation. Counting products in the nest is a common choice but is invalid if entry responds to tastes; a recentered cost shock (a product’s cost shock relative to its nest’s average) works without assuming assortment is exogenous (Borusyak, Cáceres Bravo &amp; Hull, 2025).</li>
+<li>Also consider seller and competition effects: a lower private-label price changes third-party sellers’ pricing incentives.</li>
+</ul>
+<p><strong>How to say it:</strong> “Own elasticity isn’t enough for a retailer that sells substitutes. I’d estimate diversion: where the extra sales come from. A plain logit imposes unrealistic substitution through IIA, so I’d use nested logit or BLP with price instruments.”</p>
+</section>
+</section>
+<section id="forecasting-time-series-hierarchies-and-probabilistic-forecasts" class="level2">
+<h2 class="anchored" data-anchor-id="forecasting-time-series-hierarchies-and-probabilistic-forecasts">2. Forecasting: time series, hierarchies, and probabilistic forecasts</h2>
+<p>Amazon’s supply chain runs on forecasts. An economist should know the classical models, how forecasts are evaluated, and why a decision usually needs a forecast <em>distribution</em>, not a point.</p>
+<section id="theory-1" class="level3">
+<h3 class="anchored" data-anchor-id="theory-1">Theory</h3>
+<p><strong>Components.</strong> Level, trend, seasonality (weekly, annual, holiday spikes), events (Prime Day, promotions), and noise. Multiplicative seasonality (peaks scale with level) is common in sales; model logs to make it additive.</p>
+<p><strong>Classical models.</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Idea</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Seasonal naive</td>
+<td>Forecast = value one season ago</td>
+<td>Benchmark every model must beat</td>
+</tr>
+<tr class="even">
+<td>Exponential smoothing (ETS, Holt–Winters)</td>
+<td>Weighted averages of past values with decaying weights, separate states for level, trend, season</td>
+<td>Stable series with clear seasonality</td>
+</tr>
+<tr class="odd">
+<td>ARIMA / SARIMA</td>
+<td>Model autocorrelation after differencing to remove trend and seasonality</td>
+<td>Series with persistent autocorrelation</td>
+</tr>
+<tr class="even">
+<td>Regression with ARIMA errors</td>
+<td>Covariates (price, promotions, holidays) plus autocorrelated errors</td>
+<td>When drivers are known and plannable</td>
+</tr>
+<tr class="odd">
+<td>Croston and variants</td>
+<td>Separate models for demand size and interval between demands</td>
+<td>Intermittent demand (long-tail items with many zero weeks)</td>
+</tr>
+<tr class="even">
+<td>Global ML models (gradient boosting, deep learning such as DeepAR)</td>
+<td>One model trained across thousands of series, sharing patterns</td>
+<td>Many related series; cold-start items</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hierarchical forecasting.</strong> Forecasts are needed at several levels (item, category, warehouse, region, national) and should add up. Bottom-up sums noisy item forecasts; top-down splits aggregate forecasts by historical shares; <strong>reconciliation</strong> methods (for example, MinT, minimum trace) combine forecasts at all levels optimally into a coherent set, usually improving accuracy at every level.</p>
+<p><strong>Evaluation.</strong> Rolling-origin backtests at the horizon that matters (Day 6). Scale-free metrics: MAPE (undefined at zero sales; penalizes over- and under-forecasts asymmetrically), MASE (error relative to seasonal naive), weighted MAPE across items (weights by volume). Always compare with seasonal naive.</p>
+<p><strong>Probabilistic forecasts and decisions.</strong> Inventory decisions depend on the full distribution. The <strong>newsvendor</strong> solution: with underage cost c_u (lost margin from stocking out) and overage cost c_o (holding, markdown), stock the quantile</p>
+<p><span class="math display">\[
+Q^* = F^{-1}\!\left(\frac{c_u}{c_u + c_o}\right)
+\]</span></p>
+<p>of the demand distribution F. If a stockout costs $8 in margin and excess stock costs $2, stock the 80th percentile. Forecast quantiles are trained with the quantile (pinball) loss and evaluated with it or with the continuous ranked probability score (CRPS).</p>
+<p><strong>Censored demand.</strong> Sales understate demand when items stock out (Day 1, Section 6). Training forecasts on raw sales underestimates demand for popular items and perpetuates stockouts; treat stocked-out periods as censored.</p>
+</section>
+<section id="applied-in-the-drill" class="level3">
+<h3 class="anchored" data-anchor-id="applied-in-the-drill">Applied: in the drill</h3>
+<p>On 3 years of weekly sales with trend and a holiday peak, rolling 4-week-ahead backtests give MAPE of 13.7% for seasonal naive, 8.5% for Holt–Winters on logs, and 9.7% for SARIMA. The ranking is specific to this series; in practice, test several models and consider combining them (forecast averages are often more accurate than any single model).</p>
+<p><strong>How to say it:</strong> “I’d benchmark against seasonal naive with rolling-origin backtests, reconcile forecasts across the hierarchy, and produce quantiles rather than points, because the stocking decision is a newsvendor problem: stock the c_u over c_u plus c_o quantile. I’d also correct for stockouts, since sales aren’t demand.”</p>
+</section>
+</section>
+<section id="hierarchical-bayes-and-shrinkage" class="level2">
+<h2 class="anchored" data-anchor-id="hierarchical-bayes-and-shrinkage">3. Hierarchical Bayes and shrinkage</h2>
+<p>Amazon has millions of products, most with little data. Estimating each one separately gives noisy, often nonsensical numbers; pooling information across similar units is the standard fix.</p>
+<section id="theory-2" class="level3">
+<h3 class="anchored" data-anchor-id="theory-2">Theory</h3>
+<p><strong>Three options for estimating many unit-level parameters θ_j</strong> (elasticities, conversion rates, treatment effects):</p>
+<ul>
+<li><strong>No pooling:</strong> separate estimates θ̂_j. Unbiased but very noisy for small units.</li>
+<li><strong>Complete pooling:</strong> one common estimate. Low variance but ignores real differences.</li>
+<li><strong>Partial pooling:</strong> each estimate shrinks toward a group mean by an amount depending on its precision.</li>
+</ul>
+<p><strong>Normal hierarchical model.</strong> θ̂_j | θ_j ~ N(θ_j, s_j²), θ_j ~ N(μ, τ²). The posterior mean is:</p>
+<p><span class="math display">\[
+E[\theta_j \mid \hat\theta_j] = \mu + \underbrace{\frac{\tau^2}{\tau^2 + s_j^2}}_{B_j}\,(\hat\theta_j - \mu)
+\]</span></p>
+<p>Noisy estimates (large s_j) shrink most; precise ones stay close to their raw values. <strong>Empirical Bayes</strong> estimates μ and τ² from the data (for example, τ̂² = Var(θ̂) − mean(s_j²)); a <strong>fully Bayesian</strong> model puts priors on them and propagates their uncertainty (for example, with Stan or PyMC).</p>
+<p><strong>Why shrinkage wins.</strong> James–Stein (1961): with three or more parameters, shrinking toward a common value has lower total mean squared error than the unbiased estimates, whatever the true values. The economist’s “unbiased is best” instinct fails here too.</p>
+<p><strong>Richer hierarchies.</strong> Shrink toward group-specific means that depend on covariates (θ_j ~ N(z_j’γ, τ²)), with nested levels (product within brand within category). This is how cold-start products get sensible estimates: a new product starts at its category-and-price-tier prior and moves toward its own data as sales accumulate.</p>
+<p><strong>Other uses at a platform.</strong></p>
+<ul>
+<li><strong>Experiment results:</strong> shrink each experiment’s estimated lift toward the distribution of past effects, correcting winner’s curse (Day 2).</li>
+<li><strong>Seller or product ratings:</strong> a 5.0 rating from 3 reviews is less informative than 4.7 from 3,000; Bayesian averages rank them sensibly.</li>
+<li><strong>Small-area estimates:</strong> delivery performance by ZIP code.</li>
+</ul>
+</section>
+<section id="applied-in-the-drill-1" class="level3">
+<h3 class="anchored" data-anchor-id="applied-in-the-drill-1">Applied: in the drill</h3>
+<p>For 200 products with true elasticities around −1.5 and varying noise, raw estimates have RMSE 0.946 and 6% have the wrong sign (positive elasticity, which would imply raising price raises sales). Empirical Bayes shrinkage cuts RMSE to 0.367 and eliminates wrong-signed estimates. Pricing from raw estimates would set absurd prices for the noisiest products.</p>
+<p><strong>How to say it:</strong> “With thousands of products and sparse data, I’d use a hierarchical model that shrinks each product’s elasticity toward its category mean in proportion to its noise. That lowers total error, fixes wrong-signed estimates, and handles new products through the prior.”</p>
+</section>
+</section>
+<section id="long-run-effects-surrogates-holdouts-and-lifetime-value" class="level2">
+<h2 class="anchored" data-anchor-id="long-run-effects-surrogates-holdouts-and-lifetime-value">4. Long-run effects: surrogates, holdouts, and lifetime value</h2>
+<p>Leadership asks about years; experiments run for weeks. Bridging that gap credibly is a signature Amazon economist problem.</p>
+<section id="theory-3" class="level3">
+<h3 class="anchored" data-anchor-id="theory-3">Theory</h3>
+<p><strong>Surrogate index (Athey, Chetty, Imbens &amp; Kang, 2019).</strong> Combine several short-run outcomes S (8-week orders, sessions, category breadth, Prime sign-up) into a predicted long-run outcome:</p>
+<ol type="1">
+<li>In historical data where both S and the long-run outcome Y are observed, fit h(s) = E[Y | S = s].</li>
+<li>In the new experiment, compute the index h(S) for each unit and compare its mean across arms.</li>
+</ol>
+<p>Assumptions:</p>
+<ul>
+<li><strong>Surrogacy:</strong> Y ⊥ W | S. Treatment affects the long-run outcome only through the surrogates. A single surrogate rarely satisfies this; many surrogates together make it more plausible.</li>
+<li><strong>Comparability:</strong> the relationship E[Y | S] in historical data holds in the experimental population.</li>
+</ul>
+<p><strong>Validation.</strong> Use past experiments that ran long enough to observe Y: compare surrogate-index predictions with realized long-run effects. This “surrogate validation” is the strongest evidence you can offer.</p>
+<p><strong>Failure modes.</strong></p>
+<ul>
+<li>Treatments with delayed mechanisms not captured by surrogates (a feature that builds trust slowly; coupons that train customers to wait for discounts).</li>
+<li>A treatment that changes the S-to-Y relationship itself (for example, a loyalty program changes how 8-week behaviour translates into retention).</li>
+<li>Surrogates that are easy to move but weakly causal (clicks).</li>
+</ul>
+<p><strong>Long-term holdouts.</strong> Keep 1–5% of users out of a launched feature for 6–12 months. Gold standard for long-run effects; costs the foregone benefit for holdout users and requires stable assignment. Use for big bets and to validate surrogate models.</p>
+<p><strong>Customer lifetime value (CLV).</strong> The present value of future margin: CLV = Σ_t δ^t × P(active at t) × E[margin_t | active]. Models range from cohort retention curves to probabilistic models (BG/NBD for purchase frequency with Gamma-Gamma for spend) to ML. For decisions, the relevant quantity is incremental CLV, the treatment effect on CLV, so CLV models are best used as surrogate indices inside experiments.</p>
+<p><strong>Learning and equilibrium.</strong> Some effects grow (customers learn to trust a delivery promise) and some decay (novelty). Sellers and competitors respond over months. Short-run estimates are lower bounds in the first case and upper bounds in the second; say which you expect and why.</p>
+</section>
+<section id="applied-in-the-drill-2" class="level3">
+<h3 class="anchored" data-anchor-id="applied-in-the-drill-2">Applied: in the drill</h3>
+<p>Historical data link 8-week orders and sessions to 1-year spending. In a new 8-week experiment, the surrogate index estimates a 1-year effect of 16.5 (SE 0.9), against a true 16.0, because surrogacy holds by construction. Extension 3 in the drill breaks surrogacy to show the bias.</p>
+<p><strong>How to say it:</strong> “I’d build a surrogate index from many short-run outcomes, validate it on past experiments that ran long enough, and keep a small long-term holdout for big launches. I’d be explicit about mechanisms that surrogates can miss, like customers learning to wait for discounts.”</p>
+</section>
+</section>
+<section id="b.-nonlinear-outcomes-binary-counts-and-zeros" class="level2">
+<h2 class="anchored" data-anchor-id="b.-nonlinear-outcomes-binary-counts-and-zeros">4b. Nonlinear outcomes: binary, counts, and zeros</h2>
+<p>Most Amazon outcomes are not well-behaved continuous variables: conversion is binary, orders are counts, revenue per visitor is mostly zeros with a long tail. The choice between linear and nonlinear models matters less than people think in experiments, and more than they think for logs.</p>
+<section id="theory-4" class="level3">
+<h3 class="anchored" data-anchor-id="theory-4">Theory</h3>
+<p><strong>Linear probability model vs.&nbsp;logit.</strong> With a randomized binary treatment and no other regressors (or saturated controls), the model fits the group means exactly whatever its link function, so the logit or probit <em>average marginal effect</em> equals the OLS difference in means. Coefficients differ (a logit coefficient is not a marginal effect), but the effect does not. Nonlinear models differ from OLS only when they extrapolate: off the support of the data, a probit implies effects that vary with covariates purely because of its functional form. In the Oregon experiment, Medicaid’s effect on reporting good health is the same in OLS and the probit marginal effect.</p>
+<p><strong>Logs with zeros.</strong> Taking log(y) drops zeros, so it changes the sample to buyers and estimates an effect in a selected group (Day 1, Section 5). Using log(1 + y) or arcsinh(y) keeps zeros but makes the estimate depend on the units of y: rescaling dollars to cents changes the answer, because these transformations mix the extensive and intensive margins in a unit-dependent way (Chen &amp; Roth, 2024). Alternatives:</p>
+<ul>
+<li><strong>Poisson pseudo-maximum likelihood (PPML).</strong> Model <span class="math inline">\(E[Y \mid D, X] = \exp(\alpha + \tau D + X'\beta)\)</span>; then <span class="math inline">\(e^\tau - 1\)</span> is the proportional change in the <em>mean</em> of y, which is what a revenue decision needs. It is consistent whenever the conditional mean is exponential, whatever the variance (no need for count data), and it handles zeros (Santos Silva &amp; Tenreyro, 2006). Use robust standard errors.</li>
+<li><strong>Report margins separately</strong>: the effect on the probability of buying, and the effect on spend among buyers with bounds (Lee bounds, Day 1).</li>
+<li><strong>Levels</strong>, if the decision is about dollars per visitor anyway.</li>
+</ul>
+<p>Even “exactly <span class="math inline">\(100(e^\beta - 1)\%\)</span>” for a log(y) regression is exact only for the geometric mean; it equals the change in the mean of y only if the log errors’ distribution doesn’t depend on treatment. PPML targets the mean directly. In DiD, a Poisson model assumes parallel trends in ratios (growth rates) rather than levels (Wooldridge, 2023).</p>
+<p><strong>Control functions and what a model buys you.</strong> A Heckman-style selection model adds a correction term (the inverse Mills ratio) to the outcome equation and identifies effects partly from functional form. Kline &amp; Walters (2019) show that with a binary instrument, the control-function estimate of the LATE equals the IV estimate exactly; the model changes nothing about what the data identify, only which parameter you extrapolate to. A good use of a structural model is therefore to check that it reproduces the IV LATE, then use it to extrapolate (Kline &amp; Walters, 2016, on Head Start).</p>
+</section>
+<section id="applied-revenue-per-visitor-in-a-checkout-test" class="level3">
+<h3 class="anchored" data-anchor-id="applied-revenue-per-visitor-in-a-checkout-test">Applied: revenue per visitor in a checkout test</h3>
+<ol type="1">
+<li>For conversion, report the difference in means (the LPM); a logit adds nothing in a randomized test unless you need predictions for new segments.</li>
+<li>For revenue, report the difference in means in dollars, and PPML for the proportional change in mean revenue. Don’t report log(1 + revenue).</li>
+<li>If leadership asks whether buyers spend more, report the conversion effect and a bounded intensive-margin effect, not log(revenue) among buyers.</li>
+</ol>
+<p>In the drill (Section 7, Part D), the logit average marginal effect and the LPM coincide exactly (0.00502); log(1 + revenue) gives 0.021 in dollars and 0.044 in cents; PPML gives a 13.5% increase in mean revenue in either unit, matching the ratio of sample means.</p>
+<p><strong>How to say it:</strong> “In a randomized test the logit marginal effect equals the difference in means, so I’d report the linear model. For revenue with many zeros I’d avoid log(1 + y), whose answer depends on units, and use PPML for the percentage change in mean revenue, or report conversion and spend-per-buyer separately.”</p>
+<p><em>This section draws on Peter Hull’s graduate slides (nonlinear models), summarized in our own words.</em></p>
+</section>
+</section>
+<section id="end-to-end-case-launching-a-new-private-label-product" class="level2">
+<h2 class="anchored" data-anchor-id="end-to-end-case-launching-a-new-private-label-product">5. End-to-end case: launching a new private-label product</h2>
+<p><strong>Prompt:</strong> “Amazon is launching a private-label stainless-steel water bottle. How many units should we order for the first 3 months, and at what price should we sell it?”</p>
+<p><strong>1. Forecast demand with no history (cold start).</strong></p>
+<ul>
+<li>Analogues: sales trajectories of comparable launches (similar category, price tier, brand type), aligned by weeks since launch.</li>
+<li>A global model trained across many products’ launch curves, with features such as category, price relative to category median, search volume for related terms, and seasonality (water bottles peak in spring and summer).</li>
+<li>Hierarchical prior: start from the category-and-price-tier mean and update weekly as sales arrive.</li>
+<li>Output a distribution, not a point: uncertainty is largest at launch.</li>
+</ul>
+<p><strong>2. Set the price.</strong></p>
+<ul>
+<li>Category-level elasticity from hierarchical estimates of similar products; adjust for private label (typically stronger substitution with other brands on the same page).</li>
+<li>Diversion: much of the demand will come from third-party bottles sold on Amazon, which carry referral-fee revenue. Profit-relevant price accounts for that cannibalization.</li>
+<li>Consider a randomized price test in the first weeks (across regions or time) to learn the product’s own elasticity quickly rather than relying on priors.</li>
+</ul>
+<p><strong>3. Decide the order quantity.</strong></p>
+<ul>
+<li>Newsvendor logic: with a margin of $6 per unit sold and $2 per unsold unit (holding plus markdown), order at the 6 / (6 + 2) = 75th percentile of the 3-month demand distribution.</li>
+<li>Lead time and reorder options change this: if quick reorders are possible, order less upfront and use the early sales signal (an option-value argument).</li>
+</ul>
+<p><strong>4. Plan for learning.</strong></p>
+<ul>
+<li>Watch for censoring: early stockouts mask demand; adjust forecasts for days out of stock.</li>
+<li>Update the demand posterior weekly; trigger reorders when the posterior shifts.</li>
+<li>Measure long-run value with a surrogate index (repeat purchase, reviews, brand searches) rather than waiting a year.</li>
+</ul>
+<p><strong>How to say it (30-second version):</strong> “I’d forecast from analogue launches with a hierarchical prior that updates as sales arrive, set price from category elasticities adjusted for cannibalization of third-party sales, ideally refined with a quick price test, and size the order as a newsvendor at the 75th percentile, ordering less if reorders are fast. I’d correct for stockouts so we don’t under-forecast a hit.”</p>
+</section>
+<section id="practice-questions-with-model-answers" class="level2">
+<h2 class="anchored" data-anchor-id="practice-questions-with-model-answers">6. Practice questions with model answers</h2>
+<p>Answer each aloud in 6–10 minutes, then open the model answer.</p>
+<p><strong>Q1 (medium).</strong> Forecast weekly demand for a brand-new product with no sales history.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Use information from similar products: analogue launch curves aligned by weeks since launch; a global model trained across many launches with product features (category, price tier, brand, seasonality, search interest); a hierarchical prior at the category-price level updated weekly with actual sales (Bayesian updating). Produce quantiles since uncertainty is high, and size inventory with newsvendor logic. Correct for stockouts in early weeks. Evaluate the approach by backtesting it on past launches.</p>
+</div>
+</div>
+</div>
+<p><strong>Q2 (medium).</strong> A price cut raised a product’s sales 20%. How much came from competitors vs.&nbsp;Amazon’s other products?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Estimate diversion: track sales changes of substitutes (own private label, third-party listings, competitor sites if observable) around the price change, ideally with a randomized price test or cost-shock instrument. A nested logit or BLP model with a category nest gives cross-elasticities and diversion ratios. Separate market expansion (outside option) from business stealing; check post-promotion dips for stockpiling. Profit impact nets lost margin and fees on cannibalized sales.</p>
+</div>
+</div>
+</div>
+<p><strong>Q3 (medium).</strong> Why do hierarchical Bayesian models help when many products have little data?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Separate estimates for small products are extremely noisy, including wrong signs. Partial pooling shrinks each estimate toward a group mean in proportion to its noise, B = τ² / (τ² + s²), lowering total mean squared error (James–Stein). Group means can depend on covariates, giving cold-start products sensible priors. Fully Bayesian versions propagate uncertainty about hyperparameters into decisions.</p>
+</div>
+</div>
+</div>
+<p><strong>Q4 (high).</strong> An experiment runs 4 weeks, but leadership wants the 1-year effect on spending. How do you estimate it?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Surrogate index: fit E[1-year spend | many short-run outcomes] on historical data; apply to the experiment and compare arms. Assumptions: surrogacy (treatment affects the long-run outcome only through the surrogates) and comparability (historical relationship applies). Validate using past experiments that ran long enough. Discuss failure modes: delayed mechanisms, treatments that change the surrogate-outcome relationship, behavioural responses like waiting for discounts. For big decisions, keep a long-term holdout; report the surrogate estimate with its assumptions and a plan to verify.</p>
+</div>
+</div>
+</div>
+<p><strong>Q5 (high).</strong> Explain why OLS of quantity on price gives a biased elasticity, and outline how a discrete-choice demand model addresses it.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Price correlates with unobserved demand shifters (quality, advertising, demand shocks), biasing the elasticity toward zero. A logit model maps shares to mean utilities via the Berry inversion, ln s_j − ln s_0 = x_jβ − αp_j + ξ_j, isolating unobserved quality ξ_j as a structural error; price is then instrumented (cost shifters, Hausman instruments, or characteristics of rival products in BLP; the last require product characteristics to be exogenous, which is doubtful when entry and design are strategic, so prefer randomized price tests or cost shocks; Andrews et al.&nbsp;argue that instruments strongly excluded from demand are essentially necessary for a true zero effect to be estimated as zero). Random coefficients (BLP) fix the IIA substitution pattern of plain logit, giving realistic cross-elasticities and diversion ratios for pricing and merger analysis.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="coding-drill-forecasts-shrinkage-and-a-surrogate-index" class="level2">
+<h2 class="anchored" data-anchor-id="coding-drill-forecasts-shrinkage-and-a-surrogate-index">7. Coding drill: forecasts, shrinkage, and a surrogate index</h2>
+<p>This 45-minute drill backtests three forecasting models, shrinks noisy elasticities with empirical Bayes, and estimates a 1-year effect from an 8-week experiment. Python with numpy, statsmodels, and scikit-learn; it runs in about 6 seconds.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.tsa.holtwinters <span class="im">import</span> ExponentialSmoothing</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.tsa.statespace.sarimax <span class="im">import</span> SARIMAX</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LinearRegression</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">8</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co"># ===== Part A: weekly demand, rolling-origin evaluation =====</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>T <span class="op">=</span> <span class="dv">156</span>                                            <span class="co"># 3 years of weekly sales</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.arange(T)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>season <span class="op">=</span> <span class="dv">1</span> <span class="op">+</span> <span class="fl">0.3</span> <span class="op">*</span> np.sin(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> t <span class="op">/</span> <span class="dv">52</span>) <span class="op">+</span> <span class="fl">0.6</span> <span class="op">*</span> ((t <span class="op">%</span> <span class="dv">52</span>) <span class="op">&gt;=</span> <span class="dv">46</span>)   <span class="co"># holiday peak</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>sales <span class="op">=</span> (<span class="dv">200</span> <span class="op">+</span> <span class="fl">0.8</span> <span class="op">*</span> t) <span class="op">*</span> season <span class="op">*</span> np.exp(rng.normal(<span class="dv">0</span>, <span class="fl">0.08</span>, T))</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mape(a, f): <span class="cf">return</span> np.mean(np.<span class="bu">abs</span>(a <span class="op">-</span> f) <span class="op">/</span> a) <span class="op">*</span> <span class="dv">100</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>errs <span class="op">=</span> {<span class="st">"Seasonal naive"</span>: [], <span class="st">"Holt-Winters"</span>: [], <span class="st">"SARIMA"</span>: []}</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> origin <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">104</span>, T <span class="op">-</span> <span class="dv">4</span>, <span class="dv">4</span>):                <span class="co"># forecast 4 weeks ahead, roll by 4</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    train, test <span class="op">=</span> sales[:origin], sales[origin:origin <span class="op">+</span> <span class="dv">4</span>]</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    errs[<span class="st">"Seasonal naive"</span>].append(mape(test, train[origin <span class="op">-</span> <span class="dv">52</span>:origin <span class="op">-</span> <span class="dv">48</span>]))</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    hw <span class="op">=</span> ExponentialSmoothing(np.log(train), trend<span class="op">=</span><span class="st">"add"</span>, seasonal<span class="op">=</span><span class="st">"add"</span>,</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>                              seasonal_periods<span class="op">=</span><span class="dv">52</span>).fit()</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    errs[<span class="st">"Holt-Winters"</span>].append(mape(test, np.exp(hw.forecast(<span class="dv">4</span>))))</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    sar <span class="op">=</span> SARIMAX(np.log(train), order<span class="op">=</span>(<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>),</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>                  seasonal_order<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">52</span>)).fit(disp<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    errs[<span class="st">"SARIMA"</span>].append(mape(test, np.exp(sar.forecast(<span class="dv">4</span>))))</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k, v <span class="kw">in</span> errs.items():</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>k<span class="sc">:15s}</span><span class="ss"> rolling 4-week MAPE </span><span class="sc">{</span>np<span class="sc">.</span>mean(v)<span class="sc">:.1f}</span><span class="ss">%"</span>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># ===== Part B: shrinking noisy product-level elasticities =====</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>J <span class="op">=</span> <span class="dv">200</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>true_e <span class="op">=</span> rng.normal(<span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0.4</span>, J)                  <span class="co"># true elasticities</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>se <span class="op">=</span> rng.uniform(<span class="fl">0.2</span>, <span class="fl">1.5</span>, J)                      <span class="co"># small products are noisy</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>est <span class="op">=</span> true_e <span class="op">+</span> rng.normal(<span class="dv">0</span>, se)</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>tau2 <span class="op">=</span> <span class="bu">max</span>(np.var(est) <span class="op">-</span> np.mean(se<span class="op">**</span><span class="dv">2</span>), <span class="fl">1e-6</span>)     <span class="co"># method-of-moments prior variance</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>mu <span class="op">=</span> np.average(est, weights<span class="op">=</span><span class="dv">1</span> <span class="op">/</span> (se<span class="op">**</span><span class="dv">2</span> <span class="op">+</span> tau2))</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>eb <span class="op">=</span> mu <span class="op">+</span> tau2 <span class="op">/</span> (tau2 <span class="op">+</span> se<span class="op">**</span><span class="dv">2</span>) <span class="op">*</span> (est <span class="op">-</span> mu)</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Elasticity RMSE: raw </span><span class="sc">{</span>np<span class="sc">.</span>sqrt(np.mean((est <span class="op">-</span> true_e)<span class="op">**</span><span class="dv">2</span>))<span class="sc">:.3f}</span><span class="ss">, "</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>      <span class="ss">f"empirical Bayes </span><span class="sc">{</span>np<span class="sc">.</span>sqrt(np.mean((eb <span class="op">-</span> true_e)<span class="op">**</span><span class="dv">2</span>))<span class="sc">:.3f}</span><span class="ss">"</span>)</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Wrong sign (&gt; 0): raw </span><span class="sc">{</span>(est <span class="op">&gt;</span> <span class="dv">0</span>)<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">, after shrinkage </span><span class="sc">{</span>(eb <span class="op">&gt;</span> <span class="dv">0</span>)<span class="sc">.</span>mean()<span class="sc">:.2f}</span><span class="ss">"</span>)</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="co"># ===== Part C: surrogate index for a long-run effect =====</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="co"># Historical data: 8-week orders (s1), sessions (s2), and 1-year spend</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>H <span class="op">=</span> <span class="dv">50_000</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>s1 <span class="op">=</span> rng.gamma(<span class="dv">2</span>, <span class="dv">2</span>, H)<span class="op">;</span> s2 <span class="op">=</span> rng.gamma(<span class="dv">3</span>, <span class="dv">3</span>, H)</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>y_long <span class="op">=</span> <span class="dv">50</span> <span class="op">+</span> <span class="dv">30</span> <span class="op">*</span> s1 <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> s2 <span class="op">+</span> rng.normal(<span class="dv">0</span>, <span class="dv">40</span>, H)</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>surrogate <span class="op">=</span> LinearRegression().fit(np.column_stack([s1, s2]), y_long)</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="co"># New 8-week experiment: long-run outcome not yet observed</span></span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>E <span class="op">=</span> <span class="dv">40_000</span></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>w <span class="op">=</span> rng.binomial(<span class="dv">1</span>, <span class="fl">0.5</span>, E)</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>e1 <span class="op">=</span> rng.gamma(<span class="dv">2</span>, <span class="dv">2</span>, E) <span class="op">+</span> <span class="fl">0.4</span> <span class="op">*</span> w<span class="op">;</span> e2 <span class="op">=</span> rng.gamma(<span class="dv">3</span>, <span class="dv">3</span>, E) <span class="op">+</span> <span class="fl">1.0</span> <span class="op">*</span> w</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>true_long_effect <span class="op">=</span> <span class="dv">30</span> <span class="op">*</span> <span class="fl">0.4</span> <span class="op">+</span> <span class="dv">4</span> <span class="op">*</span> <span class="fl">1.0</span></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>index <span class="op">=</span> surrogate.predict(np.column_stack([e1, e2]))</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a>est_long <span class="op">=</span> index[w <span class="op">==</span> <span class="dv">1</span>].mean() <span class="op">-</span> index[w <span class="op">==</span> <span class="dv">0</span>].mean()</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a>se_long <span class="op">=</span> np.sqrt(index[w <span class="op">==</span> <span class="dv">1</span>].var() <span class="op">/</span> (w <span class="op">==</span> <span class="dv">1</span>).<span class="bu">sum</span>() <span class="op">+</span> index[w <span class="op">==</span> <span class="dv">0</span>].var() <span class="op">/</span> (w <span class="op">==</span> <span class="dv">0</span>).<span class="bu">sum</span>())</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Surrogate-index 1-year effect: </span><span class="sc">{</span>est_long<span class="sc">:.1f}</span><span class="ss"> (SE </span><span class="sc">{</span>se_long<span class="sc">:.1f}</span><span class="ss">); true </span><span class="sc">{</span>true_long_effect<span class="sc">:.1f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Results from a test run (seed 8)</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity</th>
+<th>Value</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rolling 4-week MAPE: seasonal naive / Holt–Winters / SARIMA</td>
+<td>13.7% / 8.5% / 9.7%</td>
+<td>Beat the naive benchmark; model ranking is series-specific</td>
+</tr>
+<tr class="even">
+<td>Elasticity RMSE: raw vs.&nbsp;empirical Bayes</td>
+<td>0.946 vs.&nbsp;0.367</td>
+<td>Shrinkage cuts error by more than half</td>
+</tr>
+<tr class="odd">
+<td>Wrong-signed elasticities: raw vs.&nbsp;shrunk</td>
+<td>6% vs.&nbsp;0%</td>
+<td>Raw estimates would give absurd prices</td>
+</tr>
+<tr class="even">
+<td>Surrogate-index 1-year effect</td>
+<td>16.5 (SE 0.9); true 16.0</td>
+<td>Works when surrogacy holds</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Extensions</strong></p>
+<ol type="1">
+<li>Average the Holt–Winters and SARIMA forecasts and check whether the combination beats both.</li>
+<li>Turn Part A into a newsvendor problem: fit Holt–Winters, simulate forecast errors from backtest residuals, and stock the 80th percentile.</li>
+<li>Break surrogacy: add a direct effect of <code>w</code> on the long-run outcome that doesn’t run through <code>e1</code> or <code>e2</code> (for example, +10 for treated) and note that the surrogate index cannot detect it.</li>
+<li>Make some products’ true elasticities depend on a category variable and shrink toward category-specific means instead of one grand mean.</li>
+</ol>
+<section id="part-d-binary-and-zero-heavy-outcomes" class="level3">
+<h3 class="anchored" data-anchor-id="part-d-binary-and-zero-heavy-outcomes">Part D: binary and zero-heavy outcomes</h3>
+<p>The script <code>code/day08_nonlinear_drill.py</code> simulates a randomized test on 200,000 visitors: conversion rises from 5% to 5.6% and basket size by 5%.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>lpm <span class="op">=</span> sm.OLS(conv, X).fit(cov_type<span class="op">=</span><span class="st">"HC1"</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>ame <span class="op">=</span> sm.Logit(conv, X).fit(disp<span class="op">=</span><span class="va">False</span>).get_margeff(at<span class="op">=</span><span class="st">"overall"</span>).margeff[<span class="dv">0</span>]</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>b_log1p <span class="op">=</span> sm.OLS(np.log1p(rev <span class="op">*</span> scale), X).fit().params[<span class="dv">1</span>]              <span class="co"># scale = 1 or 100</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>ppml <span class="op">=</span> sm.GLM(rev <span class="op">*</span> scale, X, family<span class="op">=</span>sm.families.Poisson()).fit(cov_type<span class="op">=</span><span class="st">"HC1"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quantity</th>
+<th>Value (seed 8)</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Conversion: LPM / logit average marginal effect</td>
+<td>0.00502 / 0.00502</td>
+<td>Identical in a randomized test</td>
+</tr>
+<tr class="even">
+<td>Logit coefficient</td>
+<td>0.101</td>
+<td>Not a marginal effect</td>
+</tr>
+<tr class="odd">
+<td>True proportional effect on mean revenue</td>
+<td>0.176</td>
+<td>(1.12 × 1.05 − 1)</td>
+</tr>
+<tr class="even">
+<td>Sample ratio of means − 1</td>
+<td>0.135</td>
+<td>Sampling noise: the effect is estimated with SE about 0.03</td>
+</tr>
+<tr class="odd">
+<td>log(1 + revenue): dollars / cents</td>
+<td>0.021 / 0.044</td>
+<td>Depends on units</td>
+</tr>
+<tr class="even">
+<td>PPML exp(τ) − 1: dollars / cents</td>
+<td>0.135 / 0.135</td>
+<td>Unit-free; equals the ratio of sample means</td>
+</tr>
+<tr class="odd">
+<td>log(revenue) among buyers only</td>
+<td>0.043</td>
+<td>Intensive margin in a selected sample</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="self-check-quiz" class="level2">
+<h2 class="anchored" data-anchor-id="self-check-quiz">8. Self-check quiz</h2>
+<p>Ready for Day 9 if you can answer 8 of these 10 without looking back.</p>
+<ul class="task-list">
+<li><label><input type="checkbox">State the Lerner condition and the margin implied by an elasticity of −3.</label></li>
+<li><label><input type="checkbox">Define the diversion ratio and say why it matters for a retailer that sells substitutes.</label></li>
+<li><label><input type="checkbox">Write the Berry inversion for logit demand and say why price must be instrumented.</label></li>
+<li><label><input type="checkbox">What is the IIA problem, and how do nested logit and BLP fix it?</label></li>
+<li><label><input type="checkbox">Why might temporary price cuts overstate long-run elasticities?</label></li>
+<li><label><input type="checkbox">Derive the newsvendor quantile and apply it with c_u = $9, c_o = $3.</label></li>
+<li><label><input type="checkbox">Why does training forecasts on raw sales underestimate demand for popular items?</label></li>
+<li><label><input type="checkbox">Write the shrinkage factor in the normal hierarchical model and explain who shrinks most.</label></li>
+<li><label><input type="checkbox">State the two surrogate-index assumptions and one way to validate them.</label></li>
+<li><label><input type="checkbox">Give two mechanisms a surrogate index could miss.</label></li>
+</ul>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Answers to the computational items">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Answers to the computational items
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Lerner: (p − c)/p = 1/3, so a 33% margin. Newsvendor: 9 / (9 + 3) = 0.75, so stock the 75th percentile of demand. Shrinkage factor B = τ² / (τ² + s²): units with the noisiest estimates (largest s) shrink most toward the group mean.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="recent-papers-for-your-notes" class="level2">
+<h2 class="anchored" data-anchor-id="recent-papers-for-your-notes">Recent papers for your notes</h2>
+<p>Recent work on long-run effects and forecasting. Summaries are in my own words from abstracts and published descriptions; papers without links can be found by searching the title.</p>
+<section id="athey-chetty-imbens-kang-2025-the-surrogate-index-combining-short-term-proxies-to-estimate-long-term-treatment-effects-more-rapidly-and-precisely" class="level3">
+<h3 class="anchored" data-anchor-id="athey-chetty-imbens-kang-2025-the-surrogate-index-combining-short-term-proxies-to-estimate-long-term-treatment-effects-more-rapidly-and-precisely">1. Athey, Chetty, Imbens &amp; Kang (2025), “The Surrogate Index: Combining Short-Term Proxies to Estimate Long-Term Treatment Effects More Rapidly and Precisely”</h3>
+<ul>
+<li><strong>Source:</strong> accepted at the <em>Review of Economic Studies</em> (September 2025). <a href="https://www.restud.com/wp-content/uploads/2025/09/MS28843manuscript.pdf">Accepted manuscript</a> · <a href="https://nber.org/papers/w26463.pdf">NBER WP 26463</a></li>
+<li><strong>What it is:</strong> the published version of the method in Section 4 of this lesson. It combines several short-run outcomes into a surrogate index, relates the surrogacy assumption to structural causal assumptions, characterizes the bias when assumptions fail, and gives ways to validate them with extra observed outcomes. In a California job-training experiment, outcomes from the first six quarters predict nine-year effects.</li>
+<li><strong>Why it matters:</strong> the standard reference for long-run effects from short experiments, a constant Amazon problem.</li>
+<li><strong>Note prompts:</strong> State the surrogacy and comparability assumptions. How do they validate them? Why can the index improve precision even when the long-run outcome is observed?</li>
+</ul>
+</section>
+<section id="ansari-et-al.-2024-chronos-learning-the-language-of-time-series" class="level3">
+<h3 class="anchored" data-anchor-id="ansari-et-al.-2024-chronos-learning-the-language-of-time-series">2. Ansari et al.&nbsp;(2024), “Chronos: Learning the Language of Time Series”</h3>
+<ul>
+<li><strong>Source:</strong> <em>Transactions on Machine Learning Research</em>; developed at Amazon.</li>
+<li><strong>What it is:</strong> a pretrained time-series foundation model: series are scaled and discretized into tokens, a language-model architecture is trained on many datasets, and it then forecasts new series without task-specific training, producing probabilistic forecasts.</li>
+<li><strong>Why it matters:</strong> Amazon’s own work on zero-shot forecasting, which matters for cold-start products (Section 5 of this lesson).</li>
+<li><strong>Note prompts:</strong> How are series turned into tokens? How does zero-shot accuracy compare with trained local models? When would you still prefer a hierarchical Bayesian model?</li>
+</ul>
+</section>
+<section id="makridakis-spiliotis-assimakopoulos-2022-m5-accuracy-competition-results-findings-and-conclusions" class="level3">
+<h3 class="anchored" data-anchor-id="makridakis-spiliotis-assimakopoulos-2022-m5-accuracy-competition-results-findings-and-conclusions">3. Makridakis, Spiliotis &amp; Assimakopoulos (2022), “M5 Accuracy Competition: Results, Findings, and Conclusions”</h3>
+<ul>
+<li><strong>Source:</strong> <em>International Journal of Forecasting</em> 38(4).</li>
+<li><strong>What it is:</strong> results of a large forecasting competition on hierarchical retail sales data (Walmart), where gradient-boosted global models trained across many series dominated.</li>
+<li><strong>Why it matters:</strong> direct evidence on what works for retail demand forecasting, matching Section 2’s discussion of global models and hierarchies.</li>
+<li><strong>Note prompts:</strong> What did the winning methods have in common? How did they handle the hierarchy and intermittent demand? What lessons carry over to Amazon-scale catalogs?</li>
+</ul>
+</section>
+<section id="athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies" class="level3">
+<h3 class="anchored" data-anchor-id="athey-chetty-imbens-using-experiments-to-correct-for-selection-in-observational-studies">4. Athey, Chetty &amp; Imbens, “Using Experiments to Correct for Selection in Observational Studies”</h3>
+<ul>
+<li><strong>Source:</strong> arXiv:2006.09676 (revised May 2025); also listed in the Day 1 papers.</li>
+<li><strong>Note prompt:</strong> compare its approach to long-run effects with the surrogate index. Which would you choose when you have a long observational panel but only short experiments?</li>
+</ul>
+</section>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><p>Andrews, I., Barahona, N., Gentzkow, M., Rambachan, A., &amp; Shapiro, J. M. Causal interpretation of structural IV estimates. NBER Working Paper (verify number and year).</p></li>
+<li><p>Borusyak, K., Cáceres Bravo, M., &amp; Hull, P. (2025). Estimating demand with recentered instruments. Working paper.</p></li>
+<li><p>Chen, J., &amp; Roth, J. (2024). Logs with zeros? Some problems and solutions. <em>Quarterly Journal of Economics</em>, 139(2), 891–936.</p></li>
+<li><p>Hull, P. <em>Applied Econometrics II</em> slides, Chapter 10 (Brown University, 2026), and <em>A Crash Course in Design-Based Econometrics</em> (2025). Summarized in our own words.</p></li>
+<li><p>Kline, P., &amp; Walters, C. R. (2016). Evaluating public programs with close substitutes: The case of Head Start. <em>Quarterly Journal of Economics</em>, 131(4), 1795–1848.</p></li>
+<li><p>Kline, P., &amp; Walters, C. R. (2019). On Heckits, LATE, and numerical equivalence. <em>Econometrica</em>, 87(2), 677–696.</p></li>
+<li><p>Santos Silva, J. M. C., &amp; Tenreyro, S. (2006). The log of gravity. <em>Review of Economics and Statistics</em>, 88(4), 641–658.</p></li>
+<li><p>Wooldridge, J. M. (2023). Simple approaches to nonlinear difference-in-differences with panel data. <em>Econometrics Journal</em>, 26(3), C31–C66.</p></li>
+<li><p>Ansari, A. F., et al.&nbsp;(2024). Chronos: Learning the language of time series. <em>Transactions on Machine Learning Research</em>.</p></li>
+<li><p>Athey, S., Chetty, R., &amp; Imbens, G. W. Using experiments to correct for selection in observational studies. arXiv:2006.09676 (revised 2025).</p></li>
+<li><p>Athey, S., Chetty, R., Imbens, G. W., &amp; Kang, H. (2025). The surrogate index: Combining short-term proxies to estimate long-term treatment effects more rapidly and precisely. <em>Review of Economic Studies</em> (accepted); NBER Working Paper 26463.</p></li>
+<li><p>Berry, S. T. (1994). Estimating discrete-choice models of product differentiation. <em>RAND Journal of Economics</em>, 25(2), 242–262.</p></li>
+<li><p>Berry, S., Levinsohn, J., &amp; Pakes, A. (1995). Automobile prices in market equilibrium. <em>Econometrica</em>, 63(4), 841–890.</p></li>
+<li><p>Croston, J. D. (1972). Forecasting and stock control for intermittent demands. <em>Operational Research Quarterly</em>, 23(3), 289–303.</p></li>
+<li><p>Efron, B., &amp; Morris, C. (1975). Data analysis using Stein’s estimator and its generalizations. <em>Journal of the American Statistical Association</em>, 70(350), 311–319.</p></li>
+<li><p>Fader, P. S., Hardie, B. G. S., &amp; Lee, K. L. (2005). “Counting your customers” the easy way: An alternative to the Pareto/NBD model. <em>Marketing Science</em>, 24(2), 275–284.</p></li>
+<li><p>Hyndman, R. J., &amp; Athanasopoulos, G. (2021). <em>Forecasting: Principles and Practice</em> (3rd ed.). OTexts.</p></li>
+<li><p>James, W., &amp; Stein, C. (1961). Estimation with quadratic loss. <em>Proceedings of the Fourth Berkeley Symposium on Mathematical Statistics and Probability</em>, 1, 361–379.</p></li>
+<li><p>Makridakis, S., Spiliotis, E., &amp; Assimakopoulos, V. (2022). M5 accuracy competition: Results, findings, and conclusions. <em>International Journal of Forecasting</em>, 38(4), 1346–1364.</p></li>
+<li><p>Salinas, D., Flunkert, V., Gasthaus, J., &amp; Januschowski, T. (2020). DeepAR: Probabilistic forecasting with autoregressive recurrent networks. <em>International Journal of Forecasting</em>, 36(3), 1181–1191.</p></li>
+<li><p>Wickramasuriya, S. L., Athanasopoulos, G., &amp; Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. <em>Journal of the American Statistical Association</em>, 114(526), 804–819.</p></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./day07.html" class="pagination-link" aria-label="Day 7 — Causal machine learning">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">Day 7 — Causal machine learning</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./day09.html" class="pagination-link" aria-label="Day 9 — Coding and business cases">
+        <span class="nav-page-text"><span class="chapter-title">Day 9 — Coding and business cases</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Causal Inference and ML for Economist Interviews · Hitanshu Pandit</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day08.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>© 2026 Hitanshu Pandit · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

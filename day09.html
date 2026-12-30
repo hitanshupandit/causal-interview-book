@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Day 9 — Coding and business cases – Causal Inference and ML for Economist Interviews</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./day10.html" rel="next">
+<link href="./day08.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-457bc3246ce13ac315f8e8ebea2aa899.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-ce446f277181ddad0cf6bbbe2927540b.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day09.html">Interview performance</a></li><li class="breadcrumb-item"><a href="./day09.html"><span class="chapter-title">Day 9 — Coding and business cases</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">Causal Inference and ML for Economist Interviews</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/hitanshupandit/causal-interview-book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Causal inference</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day01.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 1 — Causal foundations</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day02.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 2 — A/B testing at scale</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day03.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 3 — Difference-in-differences and event studies</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day04.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 4 — Instrumental variables and regression discontinuity</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day05.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 5 — Observational methods and synthetic control</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Machine learning and applied economics</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day06.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 6 — Machine learning for economists</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day07.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 7 — Causal machine learning</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day08.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Interview performance</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day09.html" class="sidebar-item-text sidebar-link active"><span class="chapter-title">Day 9 — Coding and business cases</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./day10.html" class="sidebar-item-text sidebar-link"><span class="chapter-title">Day 10 — Job talk, Leadership Principles, and a full mock interview</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#sql-patterns-for-economists" id="toc-sql-patterns-for-economists" class="nav-link active" data-scroll-target="#sql-patterns-for-economists">1. SQL patterns for economists</a>
+  <ul class="collapse">
+  <li><a href="#the-patterns" id="toc-the-patterns" class="nav-link" data-scroll-target="#the-patterns">The patterns</a></li>
+  <li><a href="#traps-interviewers-watch-for" id="toc-traps-interviewers-watch-for" class="nav-link" data-scroll-target="#traps-interviewers-watch-for">Traps interviewers watch for</a></li>
+  <li><a href="#how-to-work-in-the-interview" id="toc-how-to-work-in-the-interview" class="nav-link" data-scroll-target="#how-to-work-in-the-interview">How to work in the interview</a></li>
+  </ul></li>
+  <li><a href="#reading-regression-output-and-analysis-hygiene" id="toc-reading-regression-output-and-analysis-hygiene" class="nav-link" data-scroll-target="#reading-regression-output-and-analysis-hygiene">2. Reading regression output and analysis hygiene</a>
+  <ul class="collapse">
+  <li><a href="#interpreting-coefficients-correctly" id="toc-interpreting-coefficients-correctly" class="nav-link" data-scroll-target="#interpreting-coefficients-correctly">Interpreting coefficients correctly</a></li>
+  <li><a href="#questions-to-ask-of-any-regression-table" id="toc-questions-to-ask-of-any-regression-table" class="nav-link" data-scroll-target="#questions-to-ask-of-any-regression-table">Questions to ask of any regression table</a></li>
+  <li><a href="#analysis-hygiene-checklist-python-or-r" id="toc-analysis-hygiene-checklist-python-or-r" class="nav-link" data-scroll-target="#analysis-hygiene-checklist-python-or-r">Analysis hygiene checklist (Python or R)</a></li>
+  <li><a href="#example-interpret-aloud-in-two-minutes" id="toc-example-interpret-aloud-in-two-minutes" class="nav-link" data-scroll-target="#example-interpret-aloud-in-two-minutes">Example: interpret aloud in two minutes</a></li>
+  </ul></li>
+  <li><a href="#a-framework-for-open-ended-business-cases" id="toc-a-framework-for-open-ended-business-cases" class="nav-link" data-scroll-target="#a-framework-for-open-ended-business-cases">3. A framework for open-ended business cases</a>
+  <ul class="collapse">
+  <li><a href="#the-seven-steps" id="toc-the-seven-steps" class="nav-link" data-scroll-target="#the-seven-steps">The seven steps</a></li>
+  <li><a href="#back-of-envelope-sizing" id="toc-back-of-envelope-sizing" class="nav-link" data-scroll-target="#back-of-envelope-sizing">Back-of-envelope sizing</a></li>
+  <li><a href="#habits-that-score-well" id="toc-habits-that-score-well" class="nav-link" data-scroll-target="#habits-that-score-well">Habits that score well</a></li>
+  </ul></li>
+  <li><a href="#five-worked-business-cases" id="toc-five-worked-business-cases" class="nav-link" data-scroll-target="#five-worked-business-cases">4. Five worked business cases</a></li>
+  <li><a href="#metrics-and-communicating-results-the-amazon-way" id="toc-metrics-and-communicating-results-the-amazon-way" class="nav-link" data-scroll-target="#metrics-and-communicating-results-the-amazon-way">5. Metrics and communicating results the Amazon way</a>
+  <ul class="collapse">
+  <li><a href="#theory-from-one-metric-to-a-metric-system" id="toc-theory-from-one-metric-to-a-metric-system" class="nav-link" data-scroll-target="#theory-from-one-metric-to-a-metric-system">Theory: from one metric to a metric system</a></li>
+  <li><a href="#applied-a-metric-tree-for-a-slowdown" id="toc-applied-a-metric-tree-for-a-slowdown" class="nav-link" data-scroll-target="#applied-a-metric-tree-for-a-slowdown">Applied: a metric tree for a slowdown</a></li>
+  </ul></li>
+  <li><a href="#practice-questions-with-model-answers" id="toc-practice-questions-with-model-answers" class="nav-link" data-scroll-target="#practice-questions-with-model-answers">6. Practice questions with model answers</a></li>
+  <li><a href="#coding-drill-sql-patterns-in-sqlite" id="toc-coding-drill-sql-patterns-in-sqlite" class="nav-link" data-scroll-target="#coding-drill-sql-patterns-in-sqlite">7. Coding drill: SQL patterns in SQLite</a></li>
+  <li><a href="#self-check-quiz" id="toc-self-check-quiz" class="nav-link" data-scroll-target="#self-check-quiz">8. Self-check quiz</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day09.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./day09.html">Interview performance</a></li><li class="breadcrumb-item"><a href="./day09.html"><span class="chapter-title">Day 9 — Coding and business cases</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-title">Day 9 — Coding and business cases</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-simple callout-note no-icon">
+<div class="callout-body d-flex">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-body-container">
+<p>Drill script: <a href="code/day09_sql_drill.py"><code>code/day09_sql_drill.py</code></a>. Every results table in this chapter is the actual output of that code (see <a href="./index.html#accuracy">About this book</a>).</p>
+</div>
+</div>
+</div>
+<p>This lesson is self-contained. Day 9 turns knowledge into performance: writing correct SQL under time pressure, interpreting output aloud, and running an open-ended business case from question to recommendation. Budget 5–6 hours, mostly practising aloud.</p>
+<section id="sql-patterns-for-economists" class="level2">
+<h2 class="anchored" data-anchor-id="sql-patterns-for-economists">1. SQL patterns for economists</h2>
+<p>SQL rounds test whether you can get correct numbers out of messy tables quickly, and whether you notice the traps that silently produce wrong answers. Ten patterns cover most questions.</p>
+<section id="the-patterns" class="level3">
+<h3 class="anchored" data-anchor-id="the-patterns">The patterns</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>Typical question</th>
+<th>Core tool</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Aggregation with filters</td>
+<td>Revenue by category last quarter</td>
+<td>GROUP BY, WHERE vs.&nbsp;HAVING</td>
+</tr>
+<tr class="even">
+<td>Conditional aggregation</td>
+<td>Share of orders that were Prime</td>
+<td>SUM(CASE WHEN … THEN 1 ELSE 0 END) / COUNT(*)</td>
+</tr>
+<tr class="odd">
+<td>Left join with zeros</td>
+<td>Orders per customer including non-buyers</td>
+<td>LEFT JOIN, COUNT(o.order_id) not COUNT(*)</td>
+</tr>
+<tr class="even">
+<td>Nth event per entity</td>
+<td>Days between first and second order</td>
+<td>ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)</td>
+</tr>
+<tr class="odd">
+<td>Top-k within groups</td>
+<td>Top 3 products per category</td>
+<td>RANK() or ROW_NUMBER() in a subquery</td>
+</tr>
+<tr class="even">
+<td>Previous / next value</td>
+<td>Days since previous order</td>
+<td>LAG(), LEAD()</td>
+</tr>
+<tr class="odd">
+<td>Running and rolling totals</td>
+<td>7-day rolling revenue</td>
+<td>SUM() / AVG() OVER (ORDER BY … ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)</td>
+</tr>
+<tr class="even">
+<td>Cohorts and retention</td>
+<td>Share of each signup cohort active in month k</td>
+<td>Cohort CTE + activity CTE + join</td>
+</tr>
+<tr class="odd">
+<td>Deduplication</td>
+<td>Latest record per customer</td>
+<td>ROW_NUMBER() … WHERE rn = 1</td>
+</tr>
+<tr class="even">
+<td>Funnels</td>
+<td>Visit → cart → purchase conversion</td>
+<td>Conditional aggregation per user, then averages</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="traps-interviewers-watch-for" class="level3">
+<h3 class="anchored" data-anchor-id="traps-interviewers-watch-for">Traps interviewers watch for</h3>
+<ul>
+<li><strong>Join fan-out:</strong> joining orders to a table with several rows per customer (addresses, sessions) multiplies rows and inflates sums. Aggregate before joining, or check row counts.</li>
+<li><strong>COUNT(*) after a LEFT JOIN</strong> counts customers with no orders as 1. Use COUNT(o.order_id).</li>
+<li><strong>Filtering a LEFT JOIN in WHERE</strong> (WHERE o.order_date &gt; …) turns it into an inner join and drops non-buyers. Put the condition in the ON clause.</li>
+<li><strong>Integer division:</strong> 3 / 4 = 0 in some engines. Multiply by 1.0.</li>
+<li><strong>NULL handling:</strong> NULL = NULL is not true; AVG ignores NULLs (which may or may not be what you want); use COALESCE deliberately.</li>
+<li><strong>Rolling windows with missing days:</strong> ROWS BETWEEN 6 PRECEDING counts rows, not days. If some days have no orders, join to a calendar table first or use a RANGE window on dates where supported.</li>
+<li><strong>Ties:</strong> ROW_NUMBER picks arbitrarily among ties; RANK keeps ties (can return more than k rows); DENSE_RANK doesn’t skip ranks. Say which you want and why.</li>
+<li><strong>Time zones and dates:</strong> order timestamps in UTC vs.&nbsp;local business days.</li>
+</ul>
+</section>
+<section id="how-to-work-in-the-interview" class="level3">
+<h3 class="anchored" data-anchor-id="how-to-work-in-the-interview">How to work in the interview</h3>
+<ol type="1">
+<li>Restate the question and the grain of the output (one row per what?).</li>
+<li>Ask about table grain and keys (“Is orders one row per order or per item?”).</li>
+<li>Write CTEs step by step, each with a clear name; it’s easier to read and debug than nested subqueries.</li>
+<li>Sanity-check aloud: expected row count, a rough expected value, edge cases (customers with one order, zero orders, ties).</li>
+<li>Mention performance only if asked (filter early, avoid unnecessary DISTINCT, index join keys).</li>
+</ol>
+<p>The coding drill (Section 7) builds a small e-commerce database in SQLite inside Python and runs five verified queries covering these patterns.</p>
+</section>
+</section>
+<section id="reading-regression-output-and-analysis-hygiene" class="level2">
+<h2 class="anchored" data-anchor-id="reading-regression-output-and-analysis-hygiene">2. Reading regression output and analysis hygiene</h2>
+<p>Interviewers often hand you a regression table or ask you to interpret code output in five minutes. The skill is translating coefficients into business meaning while flagging what the table can’t tell you.</p>
+<section id="interpreting-coefficients-correctly" class="level3">
+<h3 class="anchored" data-anchor-id="interpreting-coefficients-correctly">Interpreting coefficients correctly</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Specification</th>
+<th>Coefficient β means</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>y on x (levels)</td>
+<td>Change in y per unit of x</td>
+<td>+$3.20 spend per extra session</td>
+</tr>
+<tr class="even">
+<td>log(y) on x</td>
+<td>About 100β% change in y per unit of x (exactly 100(e^β − 1)% for the geometric mean; for the mean of y only if log errors don’t depend on x)</td>
+<td>β = 0.05: about 5% more spend per session</td>
+</tr>
+<tr class="odd">
+<td>y on log(x)</td>
+<td>Change in y for a 1% change in x is β/100</td>
+<td>β = 40: +$0.40 per 1% more sessions</td>
+</tr>
+<tr class="even">
+<td>log(y) on log(x)</td>
+<td>Elasticity: % change in y per 1% change in x</td>
+<td>β = −1.8: own-price elasticity</td>
+</tr>
+<tr class="odd">
+<td>Binary treatment, log(y)</td>
+<td>100(e^β − 1)% effect</td>
+<td>β = 0.10 → 10.5%</td>
+</tr>
+<tr class="even">
+<td>Interaction D × X</td>
+<td>How the effect of D changes per unit of X; main effect of D is at X = 0</td>
+<td>Center X so the main effect is at the mean</td>
+</tr>
+<tr class="odd">
+<td>Linear probability model</td>
+<td>Change in probability (percentage points)</td>
+<td>β = 0.02: +2 points</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Coefficients are partial, and signs can flip.</strong> By Frisch–Waugh–Lovell, a coefficient is the slope on the part of the regressor not explained by the other regressors. Across Texas counties, regress Biden’s 2020 vote share on Clinton’s 2016 and Obama’s 2012 shares, and Obama’s coefficient is negative (about −0.56) although the shares are strongly positively correlated: holding Clinton’s share fixed, a higher Obama share means a county was trending <em>away</em> from Democrats. The same happens with this year’s spend regressed on spend one and two years ago: a negative coefficient on the older lag is a growth-trend signal, not “past spending hurts”. And a control that nearly duplicates the treatment destroys precision, since <span class="math inline">\(\operatorname{Var}(\hat\beta) = \sigma^2 / \sum_i \tilde x_i^2\)</span> depends only on the residualized treatment’s variance.</p>
+</section>
+<section id="questions-to-ask-of-any-regression-table" class="level3">
+<h3 class="anchored" data-anchor-id="questions-to-ask-of-any-regression-table">Questions to ask of any regression table</h3>
+<ol type="1">
+<li><strong>What is the identifying variation?</strong> With unit and time fixed effects, the coefficient uses within-unit changes over time relative to other units. Is that variation plausibly exogenous?</li>
+<li><strong>How are standard errors computed?</strong> Robust? Clustered at the right level (treatment assignment)? Default OLS errors with panel data are usually wrong.</li>
+<li><strong>Economic vs.&nbsp;statistical significance.</strong> A significant 0.1% effect may be irrelevant; an insignificant 5% effect with a wide interval may be worth testing further. Report the confidence interval in business units.</li>
+<li><strong>R² is not a validity measure.</strong> A causal estimate can be correct with R² = 0.02; a high R² can come from controls that are bad controls.</li>
+<li><strong>What changed across columns?</strong> If adding a control moves the coefficient a lot, discuss why (Oster-style reasoning, Day 1 and Day 5).</li>
+<li><strong>Sample:</strong> who is in it, who was dropped (missing data, filters), and does that create selection?</li>
+</ol>
+</section>
+<section id="analysis-hygiene-checklist-python-or-r" class="level3">
+<h3 class="anchored" data-anchor-id="analysis-hygiene-checklist-python-or-r">Analysis hygiene checklist (Python or R)</h3>
+<ul>
+<li>Check grain and duplicates before anything (one row per what?).</li>
+<li>Look at distributions: heavy tails, zeros, impossible values, outliers driven by data errors.</li>
+<li>Write the estimand and the identifying assumption in a comment at the top of the notebook.</li>
+<li>Pre-specify primary outcomes and analysis before looking at results (especially in experiments).</li>
+<li>Plot before modelling: raw means by group over time is the best first DiD check.</li>
+<li>Use robust or clustered standard errors by default; say why.</li>
+<li>Make results reproducible: seeds, versioned queries, a single script from data to table.</li>
+</ul>
+</section>
+<section id="example-interpret-aloud-in-two-minutes" class="level3">
+<h3 class="anchored" data-anchor-id="example-interpret-aloud-in-two-minutes">Example: interpret aloud in two minutes</h3>
+<p>(One flag first: log(weekly orders) silently drops customer-weeks with zero orders, conditioning on the outcome; with many zeros, PPML or separate extensive and intensive margins are better, Day 8 Section 4b.) Regression: log(weekly orders) on a delivery-speed-promise indicator with customer and week fixed effects, clustered by region; coefficient 0.031, SE 0.012, 1.2 million customer-weeks.</p>
+<p>“Customers shown the faster promise placed about 3.1% more orders per week, with a 95% interval of roughly 0.7% to 5.5%. Because of customer and week fixed effects, the effect is identified from changes within customers over time relative to others in the same week, so the key assumption is that the timing of promise changes wasn’t related to customers’ order trends. I’d want to know how the promise was assigned; if it rolled out by region, clustering by region is right, but with few regions I’d use a wild bootstrap.”</p>
+</section>
+</section>
+<section id="a-framework-for-open-ended-business-cases" class="level2">
+<h2 class="anchored" data-anchor-id="a-framework-for-open-ended-business-cases">3. A framework for open-ended business cases</h2>
+<p>Case questions reward structure, clear assumptions, and a recommendation, more than any single technique. Use the same seven steps every time so you never freeze.</p>
+<section id="the-seven-steps" class="level3">
+<h3 class="anchored" data-anchor-id="the-seven-steps">The seven steps</h3>
+<ol type="1">
+<li><strong>Clarify the decision.</strong> “What will we do differently depending on the answer?” This determines the estimand and the precision needed. Ask one or two clarifying questions, then state your assumptions and move on.</li>
+<li><strong>Define success metrics.</strong> One primary metric tied to long-run value (contribution margin, retention, customer lifetime value), plus guardrails (customer experience, seller health, costs).</li>
+<li><strong>Draw the mechanism.</strong> A quick causal story or DAG: what does the intervention change, through what channels, for whom? This surfaces confounders, spillovers, and the right unit of analysis.</li>
+<li><strong>Choose the design.</strong> Experiment if feasible (and at what unit); otherwise the best quasi-experimental design from the data available: DiD for rollouts, RD for thresholds, IV for encouragements or cost shocks, synthetic control for single units, selection on observables as a last resort.</li>
+<li><strong>State assumptions and threats.</strong> For the chosen design, the one or two assumptions that matter most and how you’d check them.</li>
+<li><strong>Size it.</strong> Back-of-envelope estimate of the stakes and of the effect you could detect (power).</li>
+<li><strong>Recommend.</strong> A decision with its expected value, uncertainty, and what would change your mind. End with next steps.</li>
+</ol>
+</section>
+<section id="back-of-envelope-sizing" class="level3">
+<h3 class="anchored" data-anchor-id="back-of-envelope-sizing">Back-of-envelope sizing</h3>
+<p>Interviewers want structured approximations, not precise facts. State assumptions as round numbers and flag which ones matter most.</p>
+<p><strong>Example: “How much revenue would a 1-day faster delivery promise add?”</strong></p>
+<ul>
+<li>Customers affected: suppose 100 million active customers, 50% in areas where the faster promise is feasible: 50 million.</li>
+<li>Baseline annual spend per customer: assume $1,000, so $50 billion in affected spend.</li>
+<li>Plausible effect: from experiments on similar changes, assume a 1–3% increase in spend.</li>
+<li>Revenue impact: $0.5–1.5 billion per year, before costs.</li>
+<li>Costs: incremental logistics cost per package × additional packages; the decision depends on margin, not revenue.</li>
+<li>The most uncertain assumption is the effect size; that’s what an experiment should pin down.</li>
+</ul>
+<p><strong>Sizing an experiment’s power</strong> quickly: n per arm ≈ 16σ²/δ² (Day 2). For revenue with a coefficient of variation of 2 (σ = 2 × mean), detecting a 1% lift needs about 16 × 4 / 0.0001 = 640,000 customers per arm.</p>
+</section>
+<section id="habits-that-score-well" class="level3">
+<h3 class="anchored" data-anchor-id="habits-that-score-well">Habits that score well</h3>
+<ul>
+<li>Think aloud, but signpost: “Three parts: metrics, design, then risks.”</li>
+<li>Commit to a recommendation even under uncertainty, and say what evidence would reverse it.</li>
+<li>Translate everything into the business’s units: dollars, customers, days.</li>
+<li>Name trade-offs (customer vs.&nbsp;seller, short-run vs.&nbsp;long-run, precision vs.&nbsp;speed).</li>
+<li>If you realize a better approach mid-answer, say so explicitly; interviewers value self-correction.</li>
+</ul>
+</section>
+</section>
+<section id="five-worked-business-cases" class="level2">
+<h2 class="anchored" data-anchor-id="five-worked-business-cases">4. Five worked business cases</h2>
+<p>Practise each aloud in 20–30 minutes before reading the outline answer. Each follows the seven steps from Section 3.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Case 1: What is the causal value of a Prime membership to Amazon over a customer's lifetime?">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Case 1: What is the causal value of a Prime membership to Amazon over a customer’s lifetime?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Decision:</strong> pricing Prime and how much to spend acquiring members. <strong>Metric:</strong> incremental lifetime contribution margin (spending effect × margin + fee − cost of benefits such as shipping and video). <strong>Mechanism:</strong> more frequent purchases, broader categories, shifting purchases from competitors, retention. <strong>Design:</strong> randomized free-trial offers as an instrument (LATE for trial-induced joiners, the marginal members acquisition targets); event-study DiD around join dates vs.&nbsp;not-yet-joiners for the ATT; surrogate index for lifetime effects from 3–6 month outcomes. <strong>Threats:</strong> selection on gains (ATT &gt; effect for marginal joiners); anticipation (customers join before a big purchase); spillovers to household members. <strong>Sizing:</strong> per-member incremental spend × margin × expected membership duration, discounted. <strong>Recommendation:</strong> value acquisition using the LATE for marginal joiners, not the ATT, and refresh with periodic randomized trial offers.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Case 2: Should Amazon lower the free-shipping order threshold?">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Case 2: Should Amazon lower the free-shipping order threshold?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Decision:</strong> threshold level. <strong>Metric:</strong> contribution margin per customer (orders × basket margin − shipping cost), guardrails on order frequency and customer satisfaction. <strong>Mechanism:</strong> lower threshold raises conversion for small baskets but reduces basket-building (customers adding items to qualify) and raises shipping cost per order. <strong>Design:</strong> randomize the threshold across customers or regions (cleanest); observational RD at the current threshold is contaminated by bunching (Day 4). Bunching analysis at the current threshold tells how many customers adjust baskets. <strong>Threats:</strong> long-run habit changes; interaction with Prime (members unaffected). <strong>Recommendation:</strong> run a randomized test with 2–3 threshold levels long enough to capture order-frequency changes; choose the level maximizing margin per customer.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Case 3: Did a wage increase at fulfilment centers reduce employee turnover? No experiment was run.">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Case 3: Did a wage increase at fulfilment centers reduce employee turnover? No experiment was run.
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Decision:</strong> whether to extend the increase. <strong>Metric:</strong> monthly separation rate; secondary: hiring costs, productivity, safety, absenteeism. <strong>Design:</strong> if the increase rolled out at different times or only in some regions, staggered DiD with heterogeneity-robust estimators (Day 3); if it applied above a tenure or pay-grade threshold, RD; if one region only, synthetic control. <strong>Threats:</strong> increases targeted at high-turnover sites (mean reversion); local labour market shocks (control with local unemployment or competitor wage data); composition changes as new hires differ. <strong>Sizing:</strong> turnover reduction × replacement cost per hire vs.&nbsp;wage bill increase. <strong>Recommendation:</strong> compute the net cost per avoided separation and compare with the cost of hiring and training.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Case 4: A new search ranking raised clicks but lowered purchases. What do you do?">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Case 4: A new search ranking raised clicks but lowered purchases. What do you do?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Diagnosis:</strong> clicks are a poor proxy; the ranking may surface eye-catching but less relevant items, causing more browsing and fewer purchases. Check SRM and guardrails, then decompose: purchases per search, time to purchase, add-to-cart rate, returns, and segment by query type (navigational vs.&nbsp;exploratory). <strong>Metric choice:</strong> the decision metric should be purchases or margin per search (OEC), not clicks. <strong>Next steps:</strong> don’t launch; investigate which query types drive the drop; consider whether it helps discovery for some queries (heterogeneity analysis); iterate and re-test with the purchase-based OEC. <strong>Lesson:</strong> align experiment metrics with long-run value.</p>
+</div>
+</div>
+</div>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Case 5: Estimate how much faster delivery increases customer spending.">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Case 5: Estimate how much faster delivery increases customer spending.
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>Estimand:</strong> effect of delivery speed (days) on spending; dose-response, not just binary. <strong>Designs:</strong> randomized delivery promises (switchback by region because of capacity, Day 2); geographic RD at delivery zone boundaries; IV using exogenous variation in delivery times (new fulfilment center openings, weather disruptions at hubs); DiD around facility openings. <strong>Threats:</strong> faster areas differ (urban); delivery speed correlates with product type; capacity spillovers. <strong>Interpretation:</strong> short-run vs.&nbsp;long-run (customers learn), intensive vs.&nbsp;extensive margins. <strong>Recommendation:</strong> combine an experimental short-run estimate with a facility-opening DiD for long-run effects; feed the elasticity of spend with respect to delivery days into network investment decisions.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="metrics-and-communicating-results-the-amazon-way" class="level2">
+<h2 class="anchored" data-anchor-id="metrics-and-communicating-results-the-amazon-way">5. Metrics and communicating results the Amazon way</h2>
+<p>A correct estimate that nobody acts on has no value. Amazon has unusually explicit conventions for how numbers are chosen, organized, and written up, and interviewers listen for whether you already think in them.</p>
+<section id="theory-from-one-metric-to-a-metric-system" class="level3">
+<h3 class="anchored" data-anchor-id="theory-from-one-metric-to-a-metric-system">Theory: from one metric to a metric system</h3>
+<p><strong>Overall evaluation criterion (OEC).</strong> One pre-registered metric that a test is judged on, chosen because it moves in the short run <em>and</em> predicts long-run value (Kohavi, Tang &amp; Xu, 2020). Good OECs are per-randomized-unit (revenue per visitor, not average order value among buyers, Day 1 Section 5), sensitive enough to detect a business-relevant effect in weeks (Day 2), and hard to game. A click-through rate fails the last test: a page can raise clicks while lowering purchases (Case 4 above).</p>
+<p><strong>Guardrails.</strong> Metrics that must not get worse: latency, returns, contacts with customer service, delivery-promise accuracy, seller fees. A guardrail breach blocks a launch even when the OEC improves. Keep the list short; a long list becomes a multiple-testing problem (Day 2 Section 3).</p>
+<p><strong>Input vs.&nbsp;output metrics.</strong> Amazon’s operating model distinguishes <em>controllable input metrics</em> (selection, in-stock rate, delivery speed, price competitiveness) from <em>output metrics</em> (revenue, free cash flow) that teams cannot move directly (Bryar &amp; Carr, 2021). Teams are held to inputs; outputs are what the inputs are supposed to cause. The economist’s job is to make that “supposed to” a measured causal link.</p>
+<p><strong>Metric trees.</strong> Decompose an output into the inputs that drive it, multiplicatively where possible:</p>
+<p><span class="math display">\[
+\text{Revenue} = \text{Visitors} \times \text{Conversion} \times \text{Orders per buyer} \times \text{Items per order} \times \text{Price per item}
+\]</span></p>
+<p>Taking logs makes the decomposition additive, so a 3% revenue change splits into contributions from each node. Two cautions. First, the tree is an accounting identity, not a causal model: a treatment that raises conversion can lower items per order through composition (new, smaller buyers), so nodes are not independent levers. Second, use the tree to <em>locate</em> a change, then use a design (experiment, DiD) to <em>explain</em> it.</p>
+<p><strong>Writing it up.</strong> Amazon replaces slide decks with narrative memos, typically six pages, read silently at the start of the meeting, and plans new products by “working backwards” from a mock press release and FAQ (PR/FAQ) (Bryar &amp; Carr, 2021). For an economist this means:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Memo element</th>
+<th>What it contains</th>
+<th>Common mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Bottom line up front</td>
+<td>The recommendation and its expected value in dollars or customers, with an interval</td>
+<td>Opening with methods</td>
+</tr>
+<tr class="even">
+<td>The question and the decision</td>
+<td>What will be done differently depending on the answer</td>
+<td>Answering a more interesting question than the one asked</td>
+</tr>
+<tr class="odd">
+<td>Evidence</td>
+<td>Design, estimand, headline estimate, one figure</td>
+<td>A table of 40 coefficients</td>
+</tr>
+<tr class="even">
+<td>What could make this wrong</td>
+<td>The one or two assumptions that matter and how they were checked</td>
+<td>Listing every conceivable threat</td>
+</tr>
+<tr class="odd">
+<td>Next steps</td>
+<td>Launch plan, holdout, what to monitor, when to revisit</td>
+<td>No owner or date</td>
+</tr>
+<tr class="even">
+<td>Appendix</td>
+<td>Robustness, power, data definitions</td>
+<td>Putting the main result here</td>
+</tr>
+</tbody>
+</table>
+<p>Write numbers in the business’s units (“about 1.2 million more orders a year, 90% interval 0.4 to 2.0 million”), and state uncertainty as a range a reader can act on, not as a p-value.</p>
+</section>
+<section id="applied-a-metric-tree-for-a-slowdown" class="level3">
+<h3 class="anchored" data-anchor-id="applied-a-metric-tree-for-a-slowdown">Applied: a metric tree for a slowdown</h3>
+<p>Weekly grocery revenue is down 4% year on year. Leadership asks why.</p>
+<ol type="1">
+<li>Decompose: visitors −1%, conversion −3%, orders per buyer 0%, items per order −1%, price per item +1%. In logs these sum to about −4%, so conversion is the main node.</li>
+<li>Drill into conversion: by device, region, new vs.&nbsp;returning, and in-stock status. Suppose the drop is concentrated in sessions that hit an out-of-stock item, and the in-stock rate (an input metric) fell from 96% to 92% after a supplier change.</li>
+<li>That is a hypothesis, not a causal estimate. Test it with variation in stockouts that is plausibly unrelated to demand: for example a DiD comparing items affected by the supplier change with similar unaffected items, or the timing of the change across warehouses.</li>
+<li>Write it up: “Grocery revenue is down 4%; about three-quarters is lower conversion, concentrated in sessions with stockouts after the March supplier change. Restoring in-stock rates to 96% would recover an estimated $X million a year (range …). Recommendation: dual-source the 50 highest-velocity items; revisit in six weeks.”</li>
+</ol>
+<p><strong>How to say it:</strong> “I’d use the metric tree to find where the change sits, then a design to establish why. In the write-up I’d lead with the decision and the dollar impact with a range, put the one assumption that matters in plain words, and keep the methods in an appendix.”</p>
+</section>
+</section>
+<section id="practice-questions-with-model-answers" class="level2">
+<h2 class="anchored" data-anchor-id="practice-questions-with-model-answers">6. Practice questions with model answers</h2>
+<p>Answer each aloud in 6–10 minutes, then open the model answer.</p>
+<p><strong>Q1 (medium).</strong> Write SQL for the share of customers who placed a second order within 30 days of their first. What edge cases do you check?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Rank each customer’s orders with ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, order_id), self-join rank 1 to rank 2, and compute the gap with a date difference; the numerator is customers with a gap of at most 30 days. The denominator matters: all customers with a first order, and only those whose first order is at least 30 days before the data end (otherwise recent buyers are right-censored and the rate is biased down). Edge cases: two orders on the same day (break ties by order_id, and decide whether a same-day second order counts), cancelled or returned orders (filter by status), customers with one order (they belong in the denominator, so use a LEFT JOIN from first orders), and time zones for order dates.</p>
+</div>
+</div>
+</div>
+<p><strong>Q2 (medium).</strong> A query reports average revenue per customer of $310, but finance says $190. How do you find the bug?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Check grain first: count rows at each step of the query and compare with the number of distinct customers and orders. The most common cause of an inflated sum is join fan-out, joining orders to a table with several rows per customer (addresses, sessions, payment methods) before aggregating; the drill shows a 1.64x inflation from exactly this. Other suspects: duplicate rows in a source table, counting gross rather than net of returns, a different denominator (buyers only vs.&nbsp;all customers), different date windows or currencies. Fix by aggregating each table to the customer level before joining, and reconcile against a trusted total.</p>
+</div>
+</div>
+</div>
+<p><strong>Q3 (medium).</strong> A product manager wants to make click-through rate the OEC for a new recommendations widget. What do you say?</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Clicks are easy to move and only loosely tied to value: a widget can attract clicks that displace purchases elsewhere on the page, or bring browsing without buying. A good OEC is per randomized visitor, reflects long-run value, and is hard to game. I’d propose revenue or contribution margin per visitor as the OEC, with clicks as a diagnostic, guardrails on latency and returns, and a check that the click lift translates into purchase lift. If revenue is too noisy to power the test, use variance reduction (CUPED) or a validated surrogate such as add-to-cart, but validate the surrogate against purchases in past experiments first.</p>
+</div>
+</div>
+</div>
+<p><strong>Q4 (high).</strong> Revenue is down 5% this quarter. Walk me through how you would diagnose it in one week.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-9-contents" aria-controls="callout-9" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-9" class="callout-9-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Day 1: confirm it is real (data pipeline changes, definitions, currency, calendar shifts such as Easter timing), and compare against forecast and last year. Day 2: decompose with a metric tree (visitors, conversion, orders per buyer, basket, price) and by segment (region, device, category, new vs.&nbsp;returning) to locate the drop. Days 3–4: list candidate causes that fit the location and timing: launches and experiments (check the experiment log), pricing or fee changes, stockouts, competitor actions, macro shocks. Days 4–5: test the leading candidates with the best available design: holdouts for launches, DiD across affected and unaffected segments, event studies around the change date. Final: a memo stating how much of the drop each cause explains, with ranges, and what to do. Throughout, separate accounting (where) from causation (why).</p>
+</div>
+</div>
+</div>
+<p><strong>Q5 (high).</strong> Your analysis shows a launch increased orders 2% (95% CI 0.5% to 3.5%), but the launch costs $40 million a year. Write the first paragraph of the memo.</p>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Model answer">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-10-contents" aria-controls="callout-10" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Model answer
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-10" class="callout-10-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>“Recommendation: keep the feature, conditional on margin. It raised orders by about 2% (95% interval 0.5% to 3.5%), roughly N million additional orders a year. At our average contribution margin of $m per order, that is $X million (range $Y to $Z) against $40 million in annual cost, so the feature pays for itself unless the true effect is near the bottom of the interval. Because the decision is sensitive to that lower range, we will keep a 2% holdout for two quarters to confirm the long-run effect, and revisit if the holdout estimate falls below 1.2%, the break-even lift.” The paragraph leads with the decision, converts the estimate into dollars against cost, states the break-even point, and commits to a check.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="coding-drill-sql-patterns-in-sqlite" class="level2">
+<h2 class="anchored" data-anchor-id="coding-drill-sql-patterns-in-sqlite">7. Coding drill: SQL patterns in SQLite</h2>
+<p>This 45-minute drill builds a small synthetic e-commerce database (500 customers, 40 products, orders from January to June 2026) in SQLite from Python’s standard library, so it runs anywhere with no installs. It covers the patterns from Section 1: a left join that keeps zeros, the nth event per customer, top-k within groups, a calendar-joined rolling window, cohort retention, and two traps. The full script is <code>code/day09_sql_drill.py</code>; the queries are below.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> sqlite3, random</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date, timedelta</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>random.seed(<span class="dv">9</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>con <span class="op">=</span> sqlite3.<span class="ex">connect</span>(<span class="st">":memory:"</span>)<span class="op">;</span> cur <span class="op">=</span> con.cursor()</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co"># ... builds customers, products, orders, order_items, and addresses</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># (addresses has 1-3 rows per customer: the fan-out trap)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sql code-with-copy"><code class="sourceCode sql"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">-- Q1 orders per customer, including non-buyers</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="kw">WITH</span> per_cust <span class="kw">AS</span> (</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> c.customer_id, <span class="fu">COUNT</span>(o.order_id) <span class="kw">AS</span> n_orders      <span class="co">-- not COUNT(*)</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> customers c <span class="kw">LEFT</span> <span class="kw">JOIN</span> orders o <span class="kw">ON</span> o.customer_id <span class="op">=</span> c.customer_id</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">GROUP</span> <span class="kw">BY</span> c.customer_id)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> n_orders, <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> customers <span class="kw">FROM</span> per_cust <span class="kw">GROUP</span> <span class="kw">BY</span> n_orders <span class="kw">ORDER</span> <span class="kw">BY</span> n_orders;</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co">-- Q2 days between first and second order, by Prime status</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="kw">WITH</span> ranked <span class="kw">AS</span> (</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> customer_id, order_date,</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>         <span class="fu">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> customer_id <span class="kw">ORDER</span> <span class="kw">BY</span> order_date, order_id) <span class="kw">AS</span> rn</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> orders),</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>gaps <span class="kw">AS</span> (</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> f.customer_id, julianday(s.order_date) <span class="op">-</span> julianday(f.order_date) <span class="kw">AS</span> gap</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> ranked f <span class="kw">JOIN</span> ranked s <span class="kw">ON</span> s.customer_id <span class="op">=</span> f.customer_id <span class="kw">AND</span> f.rn <span class="op">=</span> <span class="dv">1</span> <span class="kw">AND</span> s.rn <span class="op">=</span> <span class="dv">2</span>)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> c.prime, <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> customers, <span class="fu">ROUND</span>(<span class="fu">AVG</span>(g.gap), <span class="dv">1</span>) <span class="kw">AS</span> mean_gap_days</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> gaps g <span class="kw">JOIN</span> customers c <span class="kw">USING</span> (customer_id) <span class="kw">GROUP</span> <span class="kw">BY</span> c.prime;</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co">-- Q3 top 3 products by revenue within each category</span></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="kw">WITH</span> rev <span class="kw">AS</span> (</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> p.<span class="kw">category</span>, p.product_id, <span class="fu">SUM</span>(oi.qty <span class="op">*</span> p.price) <span class="kw">AS</span> revenue</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> order_items oi <span class="kw">JOIN</span> products p <span class="kw">USING</span> (product_id)</span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>  <span class="kw">GROUP</span> <span class="kw">BY</span> p.<span class="kw">category</span>, p.product_id),</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>ranked <span class="kw">AS</span> (<span class="kw">SELECT</span> <span class="op">*</span>, <span class="fu">RANK</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> <span class="kw">category</span> <span class="kw">ORDER</span> <span class="kw">BY</span> revenue <span class="kw">DESC</span>) <span class="kw">AS</span> rk <span class="kw">FROM</span> rev)</span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> <span class="kw">category</span>, product_id, <span class="fu">ROUND</span>(revenue, <span class="dv">2</span>) <span class="kw">AS</span> revenue, rk</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> ranked <span class="kw">WHERE</span> rk <span class="op">&lt;=</span> <span class="dv">3</span> <span class="kw">ORDER</span> <span class="kw">BY</span> <span class="kw">category</span>, rk;</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a><span class="co">-- Q4 7-day rolling revenue, joined to a calendar so days without orders count as zero</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a><span class="kw">WITH</span> RECURSIVE cal(d) <span class="kw">AS</span> (</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> <span class="st">'2026-01-01'</span> <span class="kw">UNION</span> <span class="kw">ALL</span> <span class="kw">SELECT</span> <span class="dt">date</span>(d, <span class="st">'+1 day'</span>) <span class="kw">FROM</span> cal <span class="kw">WHERE</span> d <span class="op">&lt;</span> <span class="st">'2026-06-30'</span>),</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>daily <span class="kw">AS</span> (</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> o.order_date <span class="kw">AS</span> d, <span class="fu">SUM</span>(oi.qty <span class="op">*</span> p.price) <span class="kw">AS</span> revenue</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> orders o <span class="kw">JOIN</span> order_items oi <span class="kw">USING</span> (order_id) <span class="kw">JOIN</span> products p <span class="kw">USING</span> (product_id)</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>  <span class="kw">GROUP</span> <span class="kw">BY</span> o.order_date),</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>filled <span class="kw">AS</span> (<span class="kw">SELECT</span> cal.d, <span class="fu">COALESCE</span>(daily.revenue, <span class="dv">0</span>) <span class="kw">AS</span> revenue</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>           <span class="kw">FROM</span> cal <span class="kw">LEFT</span> <span class="kw">JOIN</span> daily <span class="kw">ON</span> daily.d <span class="op">=</span> cal.d)</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> d, <span class="fu">ROUND</span>(revenue, <span class="dv">2</span>) <span class="kw">AS</span> revenue,</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>       <span class="fu">ROUND</span>(<span class="fu">SUM</span>(revenue) <span class="kw">OVER</span> (<span class="kw">ORDER</span> <span class="kw">BY</span> d <span class="kw">ROWS</span> <span class="kw">BETWEEN</span> <span class="dv">6</span> <span class="kw">PRECEDING</span> <span class="kw">AND</span> <span class="kw">CURRENT</span> <span class="kw">ROW</span>), <span class="dv">2</span>) <span class="kw">AS</span> rolling_7d</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> filled <span class="kw">ORDER</span> <span class="kw">BY</span> d <span class="kw">DESC</span> <span class="kw">LIMIT</span> <span class="dv">5</span>;</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a><span class="co">-- Q5 cohort retention: share of each signup-month cohort ordering in month k</span></span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a><span class="kw">WITH</span> cohort <span class="kw">AS</span> (</span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> customer_id, strftime(<span class="st">'%Y-%m'</span>, signup_date) <span class="kw">AS</span> cohort,</span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>         <span class="fu">CAST</span>(strftime(<span class="st">'%Y'</span>, signup_date) <span class="kw">AS</span> <span class="dt">INT</span>) <span class="op">*</span> <span class="dv">12</span> <span class="op">+</span> <span class="fu">CAST</span>(strftime(<span class="st">'%m'</span>, signup_date) <span class="kw">AS</span> <span class="dt">INT</span>) <span class="kw">AS</span> cm</span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> customers),</span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>act <span class="kw">AS</span> (</span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>  <span class="kw">SELECT</span> <span class="kw">DISTINCT</span> customer_id,</span>
+<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a>         <span class="fu">CAST</span>(strftime(<span class="st">'%Y'</span>, order_date) <span class="kw">AS</span> <span class="dt">INT</span>) <span class="op">*</span> <span class="dv">12</span> <span class="op">+</span> <span class="fu">CAST</span>(strftime(<span class="st">'%m'</span>, order_date) <span class="kw">AS</span> <span class="dt">INT</span>) <span class="kw">AS</span> om</span>
+<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>  <span class="kw">FROM</span> orders),</span>
+<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a>sizes <span class="kw">AS</span> (<span class="kw">SELECT</span> cohort, <span class="fu">COUNT</span>(<span class="op">*</span>) <span class="kw">AS</span> n <span class="kw">FROM</span> cohort <span class="kw">GROUP</span> <span class="kw">BY</span> cohort)</span>
+<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a><span class="kw">SELECT</span> c.cohort, s.n <span class="kw">AS</span> cohort_size,</span>
+<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a>       <span class="fu">ROUND</span>(<span class="fl">1.0</span> <span class="op">*</span> <span class="fu">SUM</span>(a.om <span class="op">-</span> c.cm <span class="op">=</span> <span class="dv">0</span>) <span class="op">/</span> s.n, <span class="dv">3</span>) <span class="kw">AS</span> m0,</span>
+<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a>       <span class="fu">ROUND</span>(<span class="fl">1.0</span> <span class="op">*</span> <span class="fu">SUM</span>(a.om <span class="op">-</span> c.cm <span class="op">=</span> <span class="dv">1</span>) <span class="op">/</span> s.n, <span class="dv">3</span>) <span class="kw">AS</span> m1,</span>
+<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a>       <span class="fu">ROUND</span>(<span class="fl">1.0</span> <span class="op">*</span> <span class="fu">SUM</span>(a.om <span class="op">-</span> c.cm <span class="op">=</span> <span class="dv">2</span>) <span class="op">/</span> s.n, <span class="dv">3</span>) <span class="kw">AS</span> m2,</span>
+<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a>       <span class="fu">ROUND</span>(<span class="fl">1.0</span> <span class="op">*</span> <span class="fu">SUM</span>(a.om <span class="op">-</span> c.cm <span class="op">=</span> <span class="dv">3</span>) <span class="op">/</span> s.n, <span class="dv">3</span>) <span class="kw">AS</span> m3</span>
+<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="kw">FROM</span> cohort c <span class="kw">JOIN</span> sizes s <span class="kw">USING</span> (cohort) <span class="kw">LEFT</span> <span class="kw">JOIN</span> act a <span class="kw">ON</span> a.customer_id <span class="op">=</span> c.customer_id</span>
+<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a><span class="kw">GROUP</span> <span class="kw">BY</span> c.cohort <span class="kw">ORDER</span> <span class="kw">BY</span> c.cohort;</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Results from a test run (seed 9, SQLite 3.50)</strong></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Query</th>
+<th>Result</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Q1 customers with zero orders</td>
+<td>135 of 500</td>
+<td>Only the LEFT JOIN with COUNT(o.order_id) keeps them; they include customers whose orders fall after June</td>
+</tr>
+<tr class="even">
+<td>Q2 mean days from first to second order</td>
+<td>38.4 non-Prime (138 customers), 25.9 Prime (126)</td>
+<td>ROW_NUMBER with an order_id tie-breaker makes the “second order” well defined</td>
+</tr>
+<tr class="odd">
+<td>Q3 top product per category</td>
+<td>Electronics #38 ($12,350), Books #13 ($10,185), Home #7 ($9,681), Grocery #16 ($4,869)</td>
+<td>RANK keeps ties; ROW_NUMBER would drop one arbitrarily</td>
+</tr>
+<tr class="even">
+<td>Q4 7-day rolling revenue on 30 June</td>
+<td>$6,165</td>
+<td>The calendar join makes “7 rows” mean “7 days”</td>
+</tr>
+<tr class="odd">
+<td>Q5 share of January cohort ordering in months 0–3</td>
+<td>0.220, 0.420, 0.367, 0.320</td>
+<td>Month 0 is low because signups arrive throughout the month</td>
+</tr>
+<tr class="even">
+<td>Trap A: orders per customer</td>
+<td>2.086 correct vs.&nbsp;2.356 with COUNT(*)</td>
+<td>COUNT(*) counts each non-buyer as one order</td>
+</tr>
+<tr class="odd">
+<td>Trap B: total revenue</td>
+<td>$186,611 correct vs.&nbsp;$306,179 after joining addresses</td>
+<td>Fan-out inflates the sum 1.64x</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Extensions</strong></p>
+<ol type="1">
+<li>Rewrite Q2 with LAG() instead of a self-join and confirm the same answer.</li>
+<li>Change Q3 to DENSE_RANK and to ROW_NUMBER; force a tie by updating one product’s price and compare the outputs.</li>
+<li>Remove the calendar join from Q4 (window over <code>daily</code> only) and find a date where the two rolling sums differ.</li>
+<li>Add a <code>status</code> column to orders with 5% cancelled, and redo Q1 and Q2 excluding cancellations.</li>
+</ol>
+</section>
+<section id="self-check-quiz" class="level2">
+<h2 class="anchored" data-anchor-id="self-check-quiz">8. Self-check quiz</h2>
+<p>Ready for Day 10 if you can answer 8 of these 10 without looking back.</p>
+<ul class="task-list">
+<li><label><input type="checkbox">When does WHERE vs.&nbsp;HAVING apply, and why does a date filter on a LEFT-JOINed table belong in the ON clause?</label></li>
+<li><label><input type="checkbox">Contrast ROW_NUMBER, RANK, and DENSE_RANK on a tie.</label></li>
+<li><label><input type="checkbox">Why can ROWS BETWEEN 6 PRECEDING give a wrong 7-day rolling sum, and how do you fix it?</label></li>
+<li><label><input type="checkbox">Show how join fan-out inflates a sum, and give two fixes.</label></li>
+<li><label><input type="checkbox">Interpret a coefficient of 0.08 on a binary treatment when the outcome is log revenue.</label></li>
+<li><label><input type="checkbox">A regression has R² = 0.03. Does that make its causal estimate unreliable?</label></li>
+<li><label><input type="checkbox">Name the seven steps of the case framework.</label></li>
+<li><label><input type="checkbox">Size the annual revenue effect of a 2% conversion lift for 40 million customers spending $800 a year, and say which assumption matters most.</label></li>
+<li><label><input type="checkbox">Write the revenue metric tree and explain why it is not a causal model.</label></li>
+<li><label><input type="checkbox">What goes in the first paragraph of an Amazon-style memo?</label></li>
+</ul>
+<div class="callout callout-style-simple callout-tip callout-titled" title="Answers to the computational items">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-11-contents" aria-controls="callout-11" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Answers to the computational items
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-11" class="callout-11-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Log coefficient: 100(e^0.08 − 1) ≈ 8.3% higher revenue. Sizing: 40 million × $800 = $32 billion; a 2% conversion lift with unchanged basket size is about $640 million a year, before margin and costs; the most important assumption is that the lift persists and that new buyers spend like existing ones (composition). R² = 0.03 says the treatment explains little of the outcome’s variance, which is normal; validity depends on the design, not on fit.</p>
+</div>
+</div>
+</div>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><p>Hull, P. <em>Econ 1630</em> slides, Chapter 5 (Brown University, 2026). Summarized in our own words.</p></li>
+<li><p>Bryar, C., &amp; Carr, B. (2021). <em>Working Backwards: Insights, Stories, and Secrets from Inside Amazon</em>. St.&nbsp;Martin’s Press.</p></li>
+<li><p>Kohavi, R., Tang, D., &amp; Xu, Y. (2020). <em>Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing</em>. Cambridge University Press.</p></li>
+<li><p>Deng, A., Xu, Y., Kohavi, R., &amp; Walker, T. (2013). Improving the sensitivity of online controlled experiments by utilizing pre-experiment data. <em>Proceedings of WSDM 2013</em>, 123–132.</p></li>
+<li><p>Athey, S., Chetty, R., Imbens, G. W., &amp; Kang, H. (2025). The surrogate index: Combining short-term proxies to estimate long-term treatment effects more rapidly and precisely. <em>Review of Economic Studies</em> (forthcoming).</p></li>
+<li><p>SQLite documentation: <a href="https://www.sqlite.org/windowfunctions.html">window functions</a> and <a href="https://www.sqlite.org/lang_datefunc.html">date and time functions</a>.</p></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./day08.html" class="pagination-link" aria-label="Day 8 — Demand, forecasting, and long-run effects">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-title">Day 8 — Demand, forecasting, and long-run effects</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./day10.html" class="pagination-link" aria-label="Day 10 — Job talk, Leadership Principles, and a full mock interview">
+        <span class="nav-page-text"><span class="chapter-title">Day 10 — Job talk, Leadership Principles, and a full mock interview</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Causal Inference and ML for Economist Interviews · Hitanshu Pandit</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/hitanshupandit/causal-interview-book/blob/main/day09.qmd" class="toc-action"><i class="bi bi-github"></i>View source</a></li><li><a href="https://github.com/hitanshupandit/causal-interview-book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>© 2026 Hitanshu Pandit · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>
